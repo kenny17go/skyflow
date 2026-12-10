@@ -90,16 +90,18 @@ function drawBeta(){
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
     g.fillStyle='#254354';g.font='bold 17px system-ui';g.fillText(layouts[airport].name+'｜配置測試底圖',W/2,29)}
   for(const gate of betaScene.gates){if(!art){line(gate.taxi,'#526675',11);line(gate.taxi,'#edd07c',2);}
-    const [x,y]=gate.point;rr(x-19,y-10,38,20,5,'#173e50');g.fillStyle='white';g.font='bold 13px system-ui';g.fillText(gate.id,x,y+5)}
+    const [x,y]=gate.point,occupied=betaTraffic.stands[betaScene.gates.indexOf(gate)]!==null,col=occupied?'#f4d477':'#a5edd0';g.save();g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash([4,3]);g.strokeRect(x-21,y-23,42,30);g.restore();rr(x-24,y+9,48,27,4,'#173e50');g.fillStyle=col;g.font='bold 12px system-ui';g.fillText(gate.id,x,y+20);g.font='bold 10px system-ui';g.fillText(occupied?'使用中':'空位',x,y+31)}
   for(const r of betaScene.runways){
     if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
+    const dx=r.end[0]-r.start[0],dy=r.end[1]-r.start[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
+    g.save();g.shadowColor='#ffad45';g.shadowBlur=5;for(let d=12;d<len-10;d+=22){for(const side of [-1,1]){const x=r.start[0]+dx*d/len+nx*side*12,y=r.start[1]+dy*d/len+ny*side*12;oval(x,y,2.3,2.3,'#ffe4a0')}}g.restore();
     const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=2.5;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
   if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
     if(p===sel&&p.state==='air'&&p.request===null&&!drag&&p.route.length&&p.showManualRoute)line([[p.x,p.y],...p.route],'#ffffff99',3);
-    if(p===sel&&p.state==='air'){g.beginPath();g.arc(p.x,p.y,34,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=4;g.stroke();}
+    if((p===sel&&p.state==='air')||['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)){g.beginPath();g.arc(p.x,p.y,['air','approach'].includes(p.state)?34:24,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=2.5;g.stroke();}
     const air=['air','approach'].includes(p.state),scale=air?Math.min(.92,.92/p.spec[1]):.45/Math.sqrt(p.spec[1]);
     g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);plane(p,true);g.restore();
   }
