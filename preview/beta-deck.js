@@ -93,14 +93,14 @@ function drawBeta(){
     const [x,y]=gate.point;rr(x-19,y-10,38,20,5,'#173e50');g.fillStyle='white';g.font='bold 13px system-ui';g.fillText(gate.id,x,y+5)}
   for(const r of betaScene.runways){
     if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
-    oval(...r.entry,24,24,'#a5edd0');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=2.5;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
+    const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=2.5;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
   if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
-    if(p===sel&&p.route.length)line([[p.x,p.y],...p.route],'#ffffff99',3);
+    if(p===sel&&p.state==='air'&&p.request===null&&!drag&&p.route.length&&p.showManualRoute)line([[p.x,p.y],...p.route],'#ffffff99',3);
     if(p===sel&&p.state==='air'){g.beginPath();g.arc(p.x,p.y,34,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=4;g.stroke();}
-    const air=['air','approach'].includes(p.state),scale=air?1:.45/Math.sqrt(p.spec[1]);
+    const air=['air','approach'].includes(p.state),scale=air?Math.min(.92,.92/p.spec[1]):.45/Math.sqrt(p.spec[1]);
     g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);plane(p,true);g.restore();
   }
   const boxes=aircraft.map(p=>({x:p.x-16,y:p.y-16,w:32,h:32}));
@@ -155,7 +155,7 @@ c.onpointerup=ev=>{
   const path=smooth(trace).slice(1);
   if(snap)path.push(betaScene.runways[betaSnap].entry);
   if(snap){betaTraffic.assign(drag,betaSnap,path);say('已申請進場，等待跑道許可')}
-  else if(path.length){drag.route=path;drag.request=null;drag.custom=[];say('航線已更新')}
+  else if(path.length){drag.route=path;drag.request=null;drag.custom=[];drag.showManualRoute=false;say('航線已更新')}
   drag=null;trace=[];snap=false;
 };
 c.onpointercancel=()=>{drag=null;trace=[];snap=false;betaSnap=-1};
