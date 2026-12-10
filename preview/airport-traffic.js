@@ -1,0 +1,108 @@
+// Routes and distances use the airport scene's design coordinates.
+(function(root) {
+  const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const key = p => p.join(',');
+  const airborne = p => ['air','approach'].includes(p.state);
+  function resources(points) {
+    const ids = points.map(p => 'node/'+key(p));
+    points.slice(1).forEach((q,i) => ids.push('edge/'+[key(points[i]),key(q)].sort().join('/')));
+    return ids;
+  }
+  function create(e, options={}) {
+    const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
+      owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
+      maxTraffic:0, overlap:false, parallel:false, maxDepartureWait:0};
+    const blocks = new Map(), due=e.runways.map(()=>0);
+    let serial=0;
+    function reserve(p,gate) {
+      const ids=resources(e.gates[gate].taxi);
+      if(ids.some(id=>blocks.has(id)&&blocks.get(id)!==p.id)) return false;
+      ids.forEach(id=>blocks.set(id,p.id));
+      return true;
+    }
+    function release(p) {
+      for(const [id,owner] of blocks) if(owner===p.id) blocks.delete(id);
+    }
+    function move(p,state,route) {p.state=state;p.route=route.slice()}
+    function releaseRunway(p) {
+      sim.owners[p.lane]=null;
+      sim.clear[p.lane]=sim.time+(p.spec[6]>=15?5:3);
+    }
+    function spawn(lane) {
+      const runway=e.runways[lane], id=++serial;
+      const spec=options.fleet[(id-1)%options.fleet.length];
+      const ring=options.holds[lane], p={id,lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
+        x:ring[0][0],y:ring[0][1],a:0,route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
+        ring,custom:[],service:0};
+      sim.planes.push(p);
+      due[lane]=sim.time+options.interval;
+    }
+    function dispatch(lane) {
+      if(sim.owners[lane]!==null||sim.time<sim.clear[lane]) return;
+      const queue=sim.planes.filter(p=>p.lane===lane&&p.request!==null&&['air','ready'].includes(p.state))
+        .sort((a,b)=>a.request-b.request||a.id-b.id);
+      for(const p of queue) {
+        if(p.state==='ready') {
+          if(!reserve(p,p.i)) continue;
+          sim.maxDepartureWait=Math.max(sim.maxDepartureWait,sim.time-p.request);
+          move(p,'push',p.r.push);
+        } else {
+          const gate=e.gates.findIndex((g,i)=>g.lane===lane&&sim.stands[i]===null&&reserve(p,i));
+          if(gate<0) continue;
+          p.i=gate;p.r=e.routes(gate);sim.stands[gate]=p.id;
+          sim.overlap ||= sim.planes.some(q=>q.lane===lane&&q.state==='service');
+          move(p,'approach',[...p.custom,p.r.landing[0]]);
+        }
+        p.request=null;sim.owners[lane]=p.id;return;
+      }
+    }
+    sim.assign=(p,lane,points=[])=>{
+      if(p.state!=='air'||!e.runways[lane]) return false;
+      p.lane=lane;p.custom=points.slice();p.request=sim.time;
+      return true;
+    };
+    function update(p,dt) {
+      const r=e.runways[p.lane];
+      if(p.state==='ready') return;
+      if(p.state==='service') {
+        p.service-=dt;
+        if(p.service<=0){p.state='ready';p.request=sim.time}
+        return;
+      }
+      const speed={air:p.spec[5],approach:p.spec[5],landing:65,taxi:34,push:32,backtrack:45,takeoff:110};
+      const finished=e.advance(p,p.route,speed[p.state]*dt);
+      if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
+      if(!finished)return;
+      switch(p.state){
+        case 'air':p.route=p.ring.slice();break;
+        case 'approach':move(p,'landing',p.r.landing);break;
+        case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
+        case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
+        case 'push':release(p);sim.stands[p.i]=null;move(p,'backtrack',[r.entry]);break;
+        case 'backtrack':move(p,'takeoff',p.r.takeoff.slice(1));break;
+        case 'takeoff':releaseRunway(p);p.state='gone';sim.departures++;break;
+      }
+    }
+    sim.step=dt=>{
+      if(sim.collision)return;
+      sim.time+=dt;
+      e.runways.forEach((_,lane)=>{
+        if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.lane===lane)&&sim.planes.length<options.cap)spawn(lane);
+        dispatch(lane);
+      });
+      sim.parallel ||= sim.owners.filter(x=>x!==null).length>1;
+      sim.planes.forEach(p=>update(p,dt));
+      sim.planes=sim.planes.filter(p=>p.state!=='gone');
+      sim.maxTraffic=Math.max(sim.maxTraffic,sim.planes.length);
+      sim.warning=false;
+      for(let i=0;i<sim.planes.length;i++) for(const q of sim.planes.slice(i+1)){
+        const p=sim.planes[i];if(airborne(p)!==airborne(q))continue;
+        const d=distance([p.x,p.y],[q.x,q.y]);
+        if(airborne(p)&&d<65)sim.warning=true;
+        if(d<30){sim.collision={first:p.id,second:q.id,x:(p.x+q.x)/2,y:(p.y+q.y)/2};return}
+      }
+    };
+    return sim;
+  }
+  root.SkyFlowTraffic={create};
+})(typeof window==='undefined'?globalThis:window);
