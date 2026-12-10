@@ -4,7 +4,7 @@ let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
 const tpeArt=new Image();tpeArt.src='assets/TPE.webp';
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
-pos=function(ev){if(airport==='TPE'){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+pos=function(ev){if(airport==='TPE'||airport==='TSA'){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
 const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
 function record(){
@@ -42,7 +42,7 @@ function setup(){
   airport=$('airport').value;
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
-  c.style.objectFit=airport==='TPE'?'fill':'contain';
+  c.style.objectFit=['TPE','TSA'].includes(airport)?'fill':'contain';
   airMargin=airport!=='TSA'&&airport!=='TPE'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
   c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
@@ -93,14 +93,14 @@ function drawBeta(){
     const [x,y]=gate.point;rr(x-19,y-10,38,20,5,'#173e50');g.fillStyle='white';g.font='bold 13px system-ui';g.fillText(gate.id,x,y+5)}
   for(const r of betaScene.runways){
     if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
-    oval(...r.entry,18,18,'#a5edd0');g.fillStyle='#183f45';g.fillText(r.id,...[r.entry[0],r.entry[1]+5]);
+    oval(...r.entry,24,24,'#a5edd0');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=2.5;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
   if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
     if(p===sel&&p.route.length)line([[p.x,p.y],...p.route],'#ffffff99',3);
     if(p===sel&&p.state==='air'){g.beginPath();g.arc(p.x,p.y,34,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=4;g.stroke();}
-    const air=['air','approach'].includes(p.state),scale=air?.78:.45/Math.sqrt(p.spec[1]);
+    const air=['air','approach'].includes(p.state),scale=air?1:.45/Math.sqrt(p.spec[1]);
     g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);plane(p,true);g.restore();
   }
   const boxes=aircraft.map(p=>({x:p.x-16,y:p.y-16,w:32,h:32}));
@@ -108,8 +108,8 @@ function drawBeta(){
   for(const p of aircraft){
     if(p.x< -airMargin||p.x>W+airMargin||p.y<0||p.y>H)continue;
     const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
-    const label=p.name+' '+p.type+' · '+(betaScene.gates[p.i]?.id||'')+' '+state;
-    g.font='bold 11px system-ui';
+    const label=p.name+' '+p.type+(p.state==='air'?'': ' · '+(betaScene.gates[p.i]?.id||'')+' '+state);
+    g.font='bold 12px system-ui';
     const w=Math.ceil(g.measureText(label).width)+12,h=17;
     const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
     const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
@@ -134,13 +134,13 @@ c.onpointerdown=ev=>{
   const [x,y]=pos(ev);
   const p=P.filter(p=>p.state==='air').sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
   const rect=c.getBoundingClientRect(), touchScale=previewScale();
-  if(!p||Math.hypot(x-p.x,y-p.y)>Math.max(65,30/touchScale))return;
+  if(!p||Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale))return;
   sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
 function appendPoint(ev){
   if(!drag||snap)return;
   const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))],a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
-  const radius=Math.max(30,24/previewScale());
+  const radius=Math.max(95,42/previewScale());
   betaSnap=betaScene.runways.findIndex(r=>{
     const u=Math.max(0,Math.min(1,((r.entry[0]-a[0])*dx+(r.entry[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
     return Math.hypot(a[0]+dx*u-r.entry[0],a[1]+dy*u-r.entry[1])<radius;
