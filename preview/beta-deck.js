@@ -51,7 +51,7 @@ function setup(){
     if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
-      holds:data.holds.map(r=>r.map(([x,y])=>[x*W,y*H])),
+      holds:(airport==='TPE'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W,y*H])),
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
