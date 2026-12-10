@@ -95,9 +95,9 @@ function drawBeta(){
     if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
     const dx=r.end[0]-r.start[0],dy=r.end[1]-r.start[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
     g.save();g.shadowColor='#ffad45';g.shadowBlur=5;for(let d=12;d<len-10;d+=22){for(const side of [-1,1]){const x=r.start[0]+dx*d/len+nx*side*12,y=r.start[1]+dy*d/len+ny*side*12;oval(x,y,2.3,2.3,'#ffe4a0')}}g.restore();
-    const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=2.5;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
+    const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);if(drag){const rad=Math.max(95,42/previewScale()),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=snap&&betaSnap===lane?4:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
-  if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
+  if(trace.length>1){line(trace,'#fff',8);line(trace,snap?'#25d67e':'#26c8dd',4);}
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
     if(p===sel&&p.state==='air'&&p.request===null&&!drag&&p.route.length&&p.showManualRoute)line([[p.x,p.y],...p.route],'#ffffff99',3);
@@ -147,7 +147,7 @@ function appendPoint(ev){
     const u=Math.max(0,Math.min(1,((r.entry[0]-a[0])*dx+(r.entry[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
     return Math.hypot(a[0]+dx*u-r.entry[0],a[1]+dy*u-r.entry[1])<radius;
   });
-  if(betaSnap>=0){snap=true;trace.push(betaScene.runways[betaSnap].entry);tone('snap')}
+  if(betaSnap>=0){snap=true;trace.push(betaScene.runways[betaSnap].entry);tone('snap');say('✓ 已磁吸進場點')}
   else if(Math.hypot(dx,dy)>4)trace.push(q);
 }
 c.onpointermove=ev=>betaScene?appendPoint(ev):legacyPointer.move(ev);
