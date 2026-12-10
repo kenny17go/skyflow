@@ -161,20 +161,21 @@ $('start').onclick=()=>{
   unlock();run=!run;$('stage').disabled=$('airport').disabled=$('mode').disabled=true;
   $('start').textContent=run?'暫停':'繼續';
 };
+let activePointer=null;
 c.onpointerdown=ev=>{
   if(!betaScene)return legacyPointer.down(ev);
-  if(!run||mode==='watch')return;
+  if(!run||mode==='watch'||activePointer!==null||ev.isPrimary===false)return;
   const [x,y]=pos(ev);
   const eligible=P.filter(p=>p.state==='air');
-  const labelHit=eligible.find(p=>{const b=p.labelBox;return b&&x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8});
+  const labelHit=eligible.filter(p=>{const b=p.labelBox;return b&&x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8}).sort((a,b)=>Math.hypot(x-a.labelBox.x-a.labelBox.w/2,y-a.labelBox.y-a.labelBox.h/2)-Math.hypot(x-b.labelBox.x-b.labelBox.w/2,y-b.labelBox.y-b.labelBox.h/2))[0];
   const p=labelHit||eligible.sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
   const rect=c.getBoundingClientRect(), touchScale=previewScale();
   if(!p||(!labelHit&&Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale)))return;
-  sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
+  activePointer=ev.pointerId;sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
 function snapRadius(lane){return Math.max(95,42/previewScale())*(airport==='TPE'&&lane===1?1.25:1)}
 function appendPoint(ev){
-  if(!drag)return;
+  if(!drag||ev.pointerId!==activePointer)return;
   const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))];
   if(snap)trace.pop();
   const previous=betaSnap;
@@ -187,14 +188,15 @@ function appendPoint(ev){
 c.onpointermove=ev=>betaScene?appendPoint(ev):legacyPointer.move(ev);
 c.onpointerup=ev=>{
   if(!betaScene)return legacyPointer.up(ev);
-  if(!drag)return;appendPoint(ev);
+  if(!drag||ev.pointerId!==activePointer)return;appendPoint(ev);
   const path=smooth(trace).slice(1);
   if(snap)path.push(betaScene.runways[betaSnap].entry);
   if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;say('已申請進場，等待跑道許可')}
   else if(path.length){drag.route=path;drag.request=null;drag.custom=[];drag.showManualRoute=true;say('航線已更新')}
-  drag=null;trace=[];snap=false;
+  activePointer=null;drag=null;trace=[];snap=false;
 };
-c.onpointercancel=()=>{drag=null;trace=[];snap=false;betaSnap=-1};
+c.onpointercancel=ev=>{if(betaScene&&ev.pointerId!==activePointer)return;activePointer=null;drag=null;trace=[];snap=false;betaSnap=-1};
+c.onlostpointercapture=ev=>{if(betaScene&&ev.pointerId===activePointer)c.onpointercancel(ev)};
 $('clear').onclick=()=>{if(mode==='watch'||!sel||sel.state!=='air')return;sel.route=[];sel.showManualRoute=false;sel.land=false;sel.request=null;sel.custom=[]};
 $('retry').onclick=()=>{
   try{sessionStorage.setItem('skyflowPreviewLevelReplay',String(level));sessionStorage.setItem('skyflowBetaRetry',JSON.stringify({airport,mode}))}catch{}
