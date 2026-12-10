@@ -443,6 +443,24 @@ const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
 let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
 const tpeArt=new Image();
+// Loading screen is drawn without external assets.
+function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:null}
+function artReady(){const a=selectedArt();return !a||(a.complete&&a.naturalWidth>0)}
+function loadingArt(){
+ const a=selectedArt(),failed=a&&a.complete&&!a.naturalWidth;
+ const w=c.width,h=H,now=performance.now()/1000;
+ g.save();g.fillStyle='#e1f1f5';g.fillRect(0,0,w,h);g.translate(w/2,h/2);
+ g.fillStyle='#fff';for(const [x,y] of [[-155,-90],[145,-120]]){oval(x,y,38,12,'#fff');oval(x-10,y-10,17,17,'#fff');oval(x+13,y-6,21,15,'#fff')}
+ g.save();g.translate(Math.sin(now*1.8)*42,-105+Math.cos(now*1.8)*8);g.rotate(.65);
+ g.fillStyle='#fff';g.strokeStyle='#477f99';g.lineWidth=2;g.beginPath();g.moveTo(0,-34);g.lineTo(7,-12);g.lineTo(34,12);g.lineTo(34,20);g.lineTo(7,9);g.lineTo(5,26);g.lineTo(15,34);g.lineTo(0,30);g.lineTo(-15,34);g.lineTo(-5,26);g.lineTo(-7,9);g.lineTo(-34,20);g.lineTo(-34,12);g.lineTo(-7,-12);g.closePath();g.fill();g.stroke();g.restore();
+ g.textAlign='center';g.fillStyle='#285b73';g.font='italic bold 36px system-ui';g.fillText('SkyFlow',0,-30);g.font='bold 24px system-ui';g.fillText(layouts[airport].name+' · '+airport,0,10);
+ g.fillStyle='#477f99';g.font='18px system-ui';g.fillText(failed?'機場圖片載入失敗，請重新整理':'機場準備中，請稍候…',0,48);
+ rr(-120,70,240,6,3,'#c0dce5');if(!failed)rr(-120+(Math.sin(now*2)+1)*85,70,70,6,3,'#56a7bd');
+ g.font='14px system-ui';g.fillText('Get ready for takeoff!',0,105);g.restore();
+}
+const originalDraw=draw;
+draw=function(){if(!artReady()){loadingArt();return}originalDraw()};
+
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
 pos=function(ev){if(airport==='TPE'||airport==='TSA'){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
@@ -574,6 +592,7 @@ for(let i=1;i<=readProgress();i++)$('stage').add(new Option('第 '+i+' 關',Stri
 $('stage').value=String(level);$('stage').onchange=()=>{level=Number($('stage').value);setup()};
 $('mode').onchange=setup;$('airport').onchange=setup;
 $('start').onclick=()=>{
+  if(!artReady()){say('機場準備中，請稍候…');return}
   if(!betaScene||ended||completed){legacyStart();if(run)$('stage').disabled=true;return}
   unlock();run=!run;$('stage').disabled=$('airport').disabled=$('mode').disabled=true;
   $('start').textContent=run?'暫停':'繼續';
