@@ -84,7 +84,26 @@ function drawBeta(){
     oval(...r.entry,18,18,'#a5edd0');g.fillStyle='#183f45';g.fillText(r.id,...[r.entry[0],r.entry[1]+5]);
   }
   if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
-  for(const p of betaTraffic.planes){if(p===sel&&p.route.length)line([[p.x,p.y],...p.route],'#ffffff99',2);plane(p)}
+  const aircraft=betaTraffic.planes;
+  for(const p of aircraft){
+    if(p===sel&&p.route.length)line([[p.x,p.y],...p.route],'#ffffff99',2);
+    const air=['air','approach'].includes(p.state),scale=air?.78:.45/Math.sqrt(p.spec[1]);
+    g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);plane(p,true);g.restore();
+  }
+  const boxes=aircraft.map(p=>({x:p.x-16,y:p.y-16,w:32,h:32}));
+  const status={air:'盤旋',approach:'進場',landing:'降落',taxi:'滑行',ready:'待推出',push:'推出',backtrack:'回滑',takeoff:'起飛'};
+  for(const p of aircraft){
+    if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
+    const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
+    const label=p.name+' '+p.type+' · '+(betaScene.gates[p.i]?.id||'')+' '+state;
+    g.font='bold 11px system-ui';
+    const w=Math.ceil(g.measureText(label).width)+12,h=17;
+    const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
+    const candidates=positions.map(([dx,dy])=>({x:Math.max(1,Math.min(W-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
+    const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
+    boxes.push(b);line([[p.x,p.y],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
+    rr(b.x,b.y,w,h,4,'#faffffed');g.fillStyle='#173e50';g.fillText(label,b.x+w/2,b.y+12);
+  }
   g.restore();
 }
 $('stage').replaceChildren();
