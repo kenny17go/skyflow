@@ -121,7 +121,7 @@ function drawBeta(){
     g.save();g.shadowColor='#ffad45';g.shadowBlur=5;for(let d=12;d<len-10;d+=22){for(const side of [-1,1]){const x=r.start[0]+dx*d/len+nx*side*12,y=r.start[1]+dy*d/len+ny*side*12;oval(x,y,2.3,2.3,'#ffe4a0')}}g.restore();
     const lane=betaScene.runways.indexOf(r),available=!(airport==='SIN'&&betaTraffic.planes.some(p=>['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)))&&betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);if(drag){const rad=snapRadius(lane),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=snap&&betaSnap===lane?4:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
-  if(trace.length>1){line(trace,'#fff',8);line(trace,snap?'#25d67e':'#26c8dd',4);}
+  if(trace.length>1){const visible=smooth(trace);line(visible,'#fff',8);line(visible,snap?'#25d67e':'#26c8dd',4);}
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
     if(p!==drag&&['air','approach'].includes(p.state)&&p.route.length&&(p.showManualRoute||p.manualPending)){const path=[[p.x,p.y],...p.route];line(path,'#fff',6);line(path,'#28b9b0',3);}
@@ -185,12 +185,18 @@ function appendPoint(ev){
   if(snap){trace.push(betaScene.runways[betaSnap].entry);if(previous!==betaSnap){tone('snap');say('✓ 已磁吸進場點')}}
   else if(Math.hypot(dx,dy)>4)trace.push(q);
 }
-c.onpointermove=ev=>betaScene?appendPoint(ev):legacyPointer.move(ev);
+function samplePointer(ev){
+  if(!drag||ev.pointerId!==activePointer)return;
+  const samples=typeof ev.getCoalescedEvents==='function'?ev.getCoalescedEvents():[];
+  for(const sample of samples)appendPoint(sample);
+  appendPoint(ev);
+}
+c.onpointermove=ev=>betaScene?samplePointer(ev):legacyPointer.move(ev);
 c.onpointerup=ev=>{
   if(!betaScene)return legacyPointer.up(ev);
-  if(!drag||ev.pointerId!==activePointer)return;appendPoint(ev);
+  if(!drag||ev.pointerId!==activePointer)return;samplePointer(ev);
   const path=smooth(trace).slice(1);
-  if(snap)path.push(betaScene.runways[betaSnap].entry);
+  if(snap&&Math.hypot(path.at(-1)[0]-betaScene.runways[betaSnap].entry[0],path.at(-1)[1]-betaScene.runways[betaSnap].entry[1])>0.01)path.push(betaScene.runways[betaSnap].entry);
   if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;say('已申請進場，等待跑道許可')}
   else if(path.length){drag.route=path;drag.request=null;drag.custom=[];drag.showManualRoute=true;say('航線已更新')}
   activePointer=null;drag=null;trace=[];snap=false;
