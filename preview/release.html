@@ -219,6 +219,8 @@ window.SkyFlowGeometry = {
 
 window.SkyFlowGeometry.MLE={"image":"assets/MLE.webp","status":"visual-calibrated-candidate","runways":[{"id":"36/18","start":[0.25757575757575757,0.759698275862069],"entry":[0.25757575757575757,0.759698275862069],"end":[0.9212121212121213,0.23168103448275862],"exit":[0.8242424242424242,0.30926724137931033]}],"gates":[{"id":"A1","lane":0,"point":[0.2909090909090909,0.4827586206896552]},{"id":"A2","lane":0,"point":[0.3787878787878788,0.43426724137931033]},{"id":"A3","lane":0,"point":[0.4636363636363636,0.38254310344827586]}],"taxiways":[[[0.8242424242424242,0.30926724137931033],[0.7878787878787878,0.29094827586206895],[0.7272727272727273,0.2995689655172414],[0.6363636363636364,0.36314655172413796],[0.5454545454545454,0.4234913793103448],[0.31212121212121213,0.5344827586206896],[0.2909090909090909,0.4827586206896552]],[[0.8242424242424242,0.30926724137931033],[0.7878787878787878,0.29094827586206895],[0.7272727272727273,0.2995689655172414],[0.6363636363636364,0.36314655172413796],[0.5454545454545454,0.4234913793103448],[0.4,0.4859913793103448],[0.3787878787878788,0.43426724137931033]],[[0.8242424242424242,0.30926724137931033],[0.7878787878787878,0.29094827586206895],[0.7272727272727273,0.2995689655172414],[0.6363636363636364,0.36314655172413796],[0.5454545454545454,0.4234913793103448],[0.48484848484848486,0.43426724137931033],[0.4636363636363636,0.38254310344827586]]],"holds":[[[0.08,0.2],[0.23,0.18],[0.34,0.22],[0.22,0.28],[0.09,0.27]]]};
 
+window.SkyFlowGeometry.HND={"image":"assets/HND.webp","status":"visual-calibrated-candidate","runways":[{"id":"16L/34R","entry":[0.10618932038834951,0.6142241379310345],"start":[0.10618932038834951,0.6142241379310345],"end":[0.3246359223300971,0.24245689655172414],"exit":[0.2973300970873786,0.28879310344827586]},{"id":"34L/16R","entry":[0.8191747572815534,0.7273706896551724],"start":[0.8191747572815534,0.7273706896551724],"end":[0.9496359223300971,0.31896551724137934],"exit":[0.9296116504854369,0.38146551724137934]}],"gates":[{"id":"A1","lane":0,"point":[0.46116504854368934,0.35237068965517243]},{"id":"A2","lane":0,"point":[0.45813106796116504,0.44719827586206895]},{"id":"A3","lane":0,"point":[0.41262135922330095,0.5280172413793104]},{"id":"B1","lane":1,"point":[0.7160194174757282,0.4676724137931034]},{"id":"B2","lane":1,"point":[0.6856796116504854,0.53125]},{"id":"B3","lane":1,"point":[0.6462378640776699,0.5959051724137931]}],"taxiways":[[[0.2973300970873786,0.28879310344827586],[0.3337378640776699,0.29094827586206895],[0.379247572815534,0.30711206896551724],[0.4217233009708738,0.3739224137931034],[0.46116504854368934,0.35237068965517243]],[[0.2973300970873786,0.28879310344827586],[0.3337378640776699,0.29094827586206895],[0.379247572815534,0.30711206896551724],[0.35194174757281554,0.4202586206896552],[0.4186893203883495,0.46875],[0.45813106796116504,0.44719827586206895]],[[0.2973300970873786,0.28879310344827586],[0.3337378640776699,0.29094827586206895],[0.379247572815534,0.30711206896551724],[0.35194174757281554,0.4202586206896552],[0.32160194174757284,0.5387931034482759],[0.3731796116504854,0.5495689655172413],[0.41262135922330095,0.5280172413793104]],[[0.9296116504854369,0.38146551724137934],[0.8798543689320388,0.36853448275862066],[0.8191747572815534,0.4418103448275862],[0.7554611650485437,0.4892241379310345],[0.7160194174757282,0.4676724137931034]],[[0.9296116504854369,0.38146551724137934],[0.8798543689320388,0.36853448275862066],[0.8191747572815534,0.4418103448275862],[0.758495145631068,0.5711206896551724],[0.725121359223301,0.552801724137931],[0.6856796116504854,0.53125]],[[0.9296116504854369,0.38146551724137934],[0.8798543689320388,0.36853448275862066],[0.8191747572815534,0.4418103448275862],[0.758495145631068,0.5711206896551724],[0.6856796116504854,0.6174568965517241],[0.6462378640776699,0.5959051724137931]]],"holds":[[[0.05,0.33],[0.14,0.23],[0.23,0.18]],[[0.83,0.87],[0.92,0.82],[0.96,0.71]]]};
+
 </script><script>
 // Shared image-space route engine. Candidate geometry only.
 (function(root){
@@ -444,9 +446,9 @@ c.onpointerdown=e=>{if(mode==='watch'||!run)return;let q=pos(e),a=P.filter(p=>p.
 const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
 let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
-const tpeArt=new Image(),mleArt=new Image();
+const tpeArt=new Image(),mleArt=new Image(),hndArt=new Image();
 // Loading screen is drawn without external assets.
-function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:airport==='MLE'?mleArt:null}
+function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:airport==='MLE'?mleArt:airport==='HND'?hndArt:null}
 function artReady(){const a=selectedArt();return !a||(a.complete&&a.naturalWidth>0)}
 function loadingArt(){
  const a=selectedArt(),failed=a&&a.complete&&!a.naturalWidth;
@@ -464,7 +466,7 @@ const originalDraw=draw;
 draw=function(){if(!artReady()){loadingArt();return}originalDraw()};
 
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
-pos=function(ev){if(['TPE','TSA','MLE'].includes(airport)){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+pos=function(ev){if(['TPE','TSA','MLE','HND'].includes(airport)){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
 const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
 function record(){
@@ -500,13 +502,14 @@ function setup(){
   mode=$('mode').value;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
   if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE.webp';
   if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src='assets/TPE.webp';
   if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
-  c.style.objectFit=['TPE','TSA','MLE'].includes(airport)?'fill':'contain';
-  airMargin=airport!=='TSA'&&airport!=='TPE'&&airport!=='MLE'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
+  c.style.objectFit=['TPE','TSA','MLE','HND'].includes(airport)?'fill':'contain';
+  airMargin=airport!=='TSA'&&airport!=='TPE'&&airport!=='MLE'&&airport!=='HND'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
   c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
   $('airportName').textContent=layouts[airport].name+' '+airport;
@@ -528,7 +531,7 @@ function setup(){
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
-  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
+  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE','HND'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
@@ -547,7 +550,7 @@ function stepBeta(dt){
 }
 function drawBeta(){
   g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
-  const art=['TPE','MLE'].includes(airport)&&artReady();
+  const art=['TPE','MLE','HND'].includes(airport)&&artReady();
   if(art)g.drawImage(selectedArt(),0,0,W,H);
   else if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
