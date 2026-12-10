@@ -95,7 +95,7 @@ function drawBeta(){
     if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
     const dx=r.end[0]-r.start[0],dy=r.end[1]-r.start[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
     g.save();g.shadowColor='#ffad45';g.shadowBlur=5;for(let d=12;d<len-10;d+=22){for(const side of [-1,1]){const x=r.start[0]+dx*d/len+nx*side*12,y=r.start[1]+dy*d/len+ny*side*12;oval(x,y,2.3,2.3,'#ffe4a0')}}g.restore();
-    const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);if(drag){const rad=Math.max(95,42/previewScale()),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=snap&&betaSnap===lane?4:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
+    const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);if(drag){const rad=snapRadius(lane),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=snap&&betaSnap===lane?4:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
   if(trace.length>1){line(trace,'#fff',8);line(trace,snap?'#25d67e':'#26c8dd',4);}
   const aircraft=betaTraffic.planes;
@@ -141,15 +141,16 @@ c.onpointerdown=ev=>{
   if(!p||Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale))return;
   sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
+function snapRadius(lane){return Math.max(95,42/previewScale())*(airport==='TPE'&&lane===1?1.25:1)}
 function appendPoint(ev){
-  if(!drag||snap)return;
-  const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))],a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
-  const radius=Math.max(95,42/previewScale());
-  betaSnap=betaScene.runways.findIndex(r=>{
-    const u=Math.max(0,Math.min(1,((r.entry[0]-a[0])*dx+(r.entry[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
-    return Math.hypot(a[0]+dx*u-r.entry[0],a[1]+dy*u-r.entry[1])<radius;
-  });
-  if(betaSnap>=0){snap=true;trace.push(betaScene.runways[betaSnap].entry);tone('snap');say('✓ 已磁吸進場點')}
+  if(!drag)return;
+  const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))];
+  if(snap)trace.pop();
+  const previous=betaSnap;
+  const a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
+  const candidates=betaScene.runways.map((r,i)=>({i,d:Math.hypot(q[0]-r.entry[0],q[1]-r.entry[1])})).filter(v=>v.d<snapRadius(v.i)).sort((a,b)=>a.d-b.d);
+  betaSnap=candidates[0]?.i??-1;snap=betaSnap>=0;
+  if(snap){trace.push(betaScene.runways[betaSnap].entry);if(previous!==betaSnap){tone('snap');say('✓ 已磁吸進場點')}}
   else if(Math.hypot(dx,dy)>4)trace.push(q);
 }
 c.onpointermove=ev=>betaScene?appendPoint(ev):legacyPointer.move(ev);
