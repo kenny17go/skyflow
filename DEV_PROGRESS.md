@@ -3,7 +3,15 @@
 ## 交接規則
 本文件為一般聊天、Work、Codex 共用的固定交接入口。每次開始先讀本文件及實際程式；每階段提交後更新版本、commit、檔案、測試、風險及下一步。額度警告或不足時停止新任務、安全收尾、提交並提供一般聊天接續提示詞；無法讀取剩餘額度時不得猜測。未經使用者驗收不得發布正式版。
 
-## 現況
+## 最新階段｜V2.3 Phase 3.1 桃園 Preview 待實機驗收
+
+2026-12-11 功能提交 58fe96e。新增 preview/assets/TPE-wide.webp，以原創田園背景搭配水平雙跑道、航廈與四機位。preview/airport-geometry.js 同步校準跑道、出口、滑行道與機位，起飛沿同一跑道延伸。preview/beta-deck.js 在桃園第 11 至 20 關將鏡頭從 1.18× 逐關拉遠至 1×，自由及觀賞模式顯示全景。已重建 preview/release.html。
+
+桃園獨立壓測 58 降落／54 離場、最多 6 架、零碰撞。跨場觀賞測試的桃園段 56／52；樟宜段發生碰撞（更換桃園幾何之前也重現），未完成全套回歸。deck.cjs 因讀取帶查詢參數的本機腳本路徑而停止。下一步請先於 iPhone Safari 橫向驗收桃園兩端入口磁吸、四機位對齊與近遠鏡頭。使用者確認後再延伸其他五場。正式版維持 V2.2.1。
+
+一般聊天接續指令：讀取 kenny17go/skyflow 的 DEV_PROGRESS.md 最新階段，從桃園 V2.3 Phase 3.1 實機驗收繼續，僅修改 Preview。
+
+## 前階段交接
 - 正式版 V2.2.1：https://kenny17go.github.io/skyflow/ （1–5×速度 commit 5bb2784；SW 網路優先修正 0fc2c70）。
 - Preview V2.3：https://kenny17go.github.io/skyflow/preview/release.html （最近功能提交 606bf7e）。
 - 原始模組入口 preview/index.html；打包入口 preview/release.html；保留 tsa.html、legacy-v2.html 及原六張 WebP。
