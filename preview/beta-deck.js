@@ -63,11 +63,12 @@ function setup(){
   camera=mode==='career'?careerZoom(level):1;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  if(airport==='TPE')camera=mode==='career'?1.18-.02*Math.min(9,Math.max(0,level-11)):1;
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
   if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='assets/HKG.webp';
   if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
   if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE.webp';
-  if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src='assets/TPE.webp';
+  if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src=geometry('TPE').image;
   if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();

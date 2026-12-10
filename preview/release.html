@@ -2,45 +2,45 @@
 // Candidate image-space geometry; visually estimated, pending movement validation.
 window.SkyFlowGeometry = {
   "TPE": {
-    "image": "assets/TPE.webp",
-    "status": "visual-calibrated-candidate",
+    "image": "assets/TPE-wide.webp",
+    "status": "preview-device-review",
     "runways": [
       {
         "id": "05L/23R",
         "start": [
-          0.075,
-          0.354
+          0.185,
+          0.3377777777777778
         ],
         "end": [
-          0.906,
-          0.218
-        ],
-        "exit": [
-          0.823,
-          0.231
+          0.815,
+          0.3377777777777778
         ],
         "entry": [
-          0.075,
-          0.354
+          0.185,
+          0.3377777777777778
+        ],
+        "exit": [
+          0.775,
+          0.3377777777777778
         ]
       },
       {
         "id": "05R/23L",
         "start": [
-          0.077,
-          0.8
+          0.185,
+          0.6613333333333333
         ],
         "end": [
-          0.955,
-          0.608
-        ],
-        "exit": [
-          0.906,
-          0.619
+          0.815,
+          0.6613333333333333
         ],
         "entry": [
-          0.077,
-          0.8
+          0.185,
+          0.6613333333333333
+        ],
+        "exit": [
+          0.775,
+          0.6613333333333333
         ]
       }
     ],
@@ -48,32 +48,32 @@ window.SkyFlowGeometry = {
       {
         "id": "A1",
         "point": [
-          0.31,
-          0.459
+          0.385,
+          0.4391111111111111
         ],
         "lane": 0
       },
       {
         "id": "A2",
         "point": [
-          0.36,
-          0.449
+          0.58,
+          0.4391111111111111
         ],
         "lane": 0
       },
       {
         "id": "B1",
         "point": [
-          0.31,
-          0.558
+          0.385,
+          0.5564444444444444
         ],
         "lane": 1
       },
       {
         "id": "B2",
         "point": [
-          0.36,
-          0.548
+          0.58,
+          0.5564444444444444
         ],
         "lane": 1
       }
@@ -81,136 +81,104 @@ window.SkyFlowGeometry = {
     "taxiways": [
       [
         [
-          0.823,
-          0.231
+          0.775,
+          0.3377777777777778
         ],
         [
-          0.828,
-          0.287
+          0.775,
+          0.384
         ],
         [
-          0.59,
-          0.34
+          0.385,
+          0.384
         ],
         [
-          0.43,
-          0.37
-        ],
-        [
-          0.31,
-          0.362
-        ],
-        [
-          0.31,
-          0.459
+          0.385,
+          0.4391111111111111
         ]
       ],
       [
         [
-          0.823,
-          0.231
+          0.775,
+          0.3377777777777778
         ],
         [
-          0.828,
-          0.287
+          0.775,
+          0.384
         ],
         [
-          0.59,
-          0.34
+          0.58,
+          0.384
         ],
         [
-          0.43,
-          0.37
-        ],
-        [
-          0.36,
-          0.362
-        ],
-        [
-          0.36,
-          0.449
+          0.58,
+          0.4391111111111111
         ]
       ],
       [
         [
-          0.906,
-          0.619
+          0.775,
+          0.6613333333333333
         ],
         [
-          0.899,
-          0.526
+          0.775,
+          0.6186666666666667
         ],
         [
-          0.73,
-          0.574
+          0.385,
+          0.6186666666666667
         ],
         [
-          0.45,
-          0.635
-        ],
-        [
-          0.31,
-          0.65
-        ],
-        [
-          0.31,
-          0.558
+          0.385,
+          0.5564444444444444
         ]
       ],
       [
         [
-          0.906,
-          0.619
+          0.775,
+          0.6613333333333333
         ],
         [
-          0.899,
-          0.526
+          0.775,
+          0.6186666666666667
         ],
         [
-          0.73,
-          0.574
+          0.58,
+          0.6186666666666667
         ],
         [
-          0.45,
-          0.635
-        ],
-        [
-          0.36,
-          0.65
-        ],
-        [
-          0.36,
-          0.548
+          0.58,
+          0.5564444444444444
         ]
       ]
     ],
     "holds": [
       [
         [
-          0.1,
-          0.08
+          0.09,
+          0.12
         ],
         [
           0.23,
-          0.09
+          0.13
         ],
         [
           0.18,
-          0.17
+          0.19
         ]
       ],
       [
         [
-          0.1,
-          0.91
+          0.09,
+          0.88
         ],
         [
           0.23,
-          0.92
+          0.87
         ],
         [
           0.18,
-          0.86
+          0.81
         ]
       ]
     ]
@@ -515,11 +483,12 @@ function setup(){
   camera=mode==='career'?careerZoom(level):1;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  if(airport==='TPE')camera=mode==='career'?1.18-.02*Math.min(9,Math.max(0,level-11)):1;
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
   if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='assets/HKG.webp';
   if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
   if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE.webp';
-  if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src='assets/TPE.webp';
+  if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src=geometry('TPE').image;
   if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
