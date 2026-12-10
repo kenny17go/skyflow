@@ -4,7 +4,7 @@ let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
 const tpeArt=new Image();tpeArt.src='assets/TPE.webp';
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
-pos=function(ev){if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+pos=function(ev){if(airport==='TPE'){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
 const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
 function record(){
@@ -42,7 +42,8 @@ function setup(){
   airport=$('airport').value;
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
-  airMargin=airport!=='TSA'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
+  c.style.objectFit=airport==='TPE'?'fill':'contain';
+  airMargin=airport!=='TSA'&&airport!=='TPE'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
   c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
   $('airportName').textContent=layouts[airport].name+' '+airport;
@@ -68,7 +69,7 @@ function setup(){
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
-  s.step(dt);P=s.planes;t=s.time;arr=s.arrivals;dep=s.departures;
+  if(!drag)s.step(dt);P=s.planes;t=s.time;arr=s.arrivals;dep=s.departures;
   if(arr>previous)tone('land');if(dep>previousDepartures)tone('dep');
   if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
   if(s.collision){
@@ -152,10 +153,12 @@ c.onpointerup=ev=>{
   if(!betaScene)return legacyPointer.up(ev);
   if(!drag)return;appendPoint(ev);
   const path=smooth(trace).slice(1);
+  if(snap)path.push(betaScene.runways[betaSnap].entry);
   if(snap){betaTraffic.assign(drag,betaSnap,path);say('已申請進場，等待跑道許可')}
   else if(path.length){drag.route=path;drag.request=null;drag.custom=[];say('航線已更新')}
   drag=null;trace=[];snap=false;
 };
+c.onpointercancel=()=>{drag=null;trace=[];snap=false;betaSnap=-1};
 $('clear').onclick=()=>{if(mode==='watch'||!sel||sel.state!=='air')return;sel.route=[];sel.land=false;sel.request=null;sel.custom=[]};
 $('retry').onclick=()=>{
   try{sessionStorage.setItem('skyflowPreviewLevelReplay',String(level));sessionStorage.setItem('skyflowBetaRetry',JSON.stringify({airport,mode}))}catch{}
