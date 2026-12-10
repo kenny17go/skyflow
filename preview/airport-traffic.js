@@ -61,9 +61,9 @@
       sim.planes.push(p);
       due[lane]=sim.time+options.interval;
     }
-    function dispatch(lane) {
+    function dispatch(lane,held) {
       if(sim.owners[lane]!==null||sim.time<sim.clear[lane]) return;
-      const queue=sim.planes.filter(p=>p.lane===lane&&p.request!==null&&['air','ready'].includes(p.state))
+      const queue=sim.planes.filter(p=>p!==held&&p.lane===lane&&p.request!==null&&['air','ready'].includes(p.state))
         .sort((a,b)=>a.request-b.request||a.id-b.id);
       for(const p of queue) {
         if(p.state==='ready') {
@@ -109,15 +109,15 @@
         case 'takeoff':releaseRunway(p);p.state='gone';sim.departures++;sim.departedTypes.add(p.type);sim.departedLanes.add(p.lane);break;
       }
     }
-    sim.step=dt=>{
+    sim.step=(dt,held=null)=>{
       if(sim.collision)return;
       sim.time+=dt;
       e.runways.forEach((_,lane)=>{
         if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.origin===lane)&&sim.planes.length<options.cap)spawn(lane);
-        dispatch(lane);
+        dispatch(lane,held);
       });
       sim.parallel ||= sim.owners.filter(x=>x!==null).length>1;
-      sim.planes.forEach(p=>update(p,dt));
+      sim.planes.forEach(p=>{if(p!==held)update(p,dt)});
       sim.planes=sim.planes.filter(p=>p.state!=='gone');
       sim.maxTraffic=Math.max(sim.maxTraffic,sim.planes.length);
       sim.warning=false;
