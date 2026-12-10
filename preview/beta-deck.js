@@ -105,7 +105,11 @@ function drawBeta(){
     if(p!==drag&&['air','approach'].includes(p.state)&&p.route.length&&(p.showManualRoute||p.manualPending)){const path=[[p.x,p.y],...p.route];line(path,'#fff',6);line(path,'#28b9b0',3);}
     if((p===sel&&p.state==='air')||['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)){g.beginPath();g.arc(p.x,p.y,['air','approach'].includes(p.state)?34:24,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=2.5;g.stroke();}
     const air=['air','approach'].includes(p.state),scale=air?Math.min(.92,.92/p.spec[1]):.45/Math.sqrt(p.spec[1]);
-    g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);plane(p,true);g.restore();
+    g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);const heading=p.a;
+    if(!Number.isFinite(p.visualHeading))p.visualHeading=heading;
+    const turn=Math.atan2(Math.sin(heading-p.visualHeading),Math.cos(heading-p.visualHeading));
+    p.visualHeading+=Math.max(-.16,Math.min(.16,turn));
+    p.a=p.visualHeading;try{plane(p,true)}finally{p.a=heading}g.restore();
     if(p.state==='service'){const f=Math.max(0,Math.min(1,1-p.service/p.spec[6])),vx=p.x+20+Math.sin(f*Math.PI)*12,vy=p.y+15;rr(vx,vy,15,8,2,'#f4d47c');rr(vx+2,vy+1,5,5,1,'#e6f6ff');oval(vx+3,vy+8,2,2,'#344653');oval(vx+12,vy+8,2,2,'#344653');rr(p.x-22,p.y+26,44,5,2,'#ffffffaa');rr(p.x-22,p.y+26,44*f,5,2,'#35c98a');}
     if(air){const d=Math.min(Infinity,...aircraft.filter(q=>q!==p&&['air','approach'].includes(q.state)).map(q=>Math.hypot(q.x-p.x,q.y-p.y)));if(d<65){g.beginPath();g.arc(p.x,p.y,d<45?38:52,0,Math.PI*2);g.strokeStyle=d<45?'#ff514d':'#ffd34f';g.lineWidth=4;g.stroke();}}
   }
