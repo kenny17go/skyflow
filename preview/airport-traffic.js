@@ -11,7 +11,7 @@
   function create(e, options={}) {
     const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
       owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
-      maxTraffic:0, overlap:false, parallel:false, maxDepartureWait:0};
+      departedTypes:new Set(), departedLanes:new Set(), maxTraffic:0, overlap:false, parallel:false, maxDepartureWait:0};
     const blocks = new Map(), due=e.runways.map(()=>0);
     let serial=0;
     function reserve(p,gate) {
@@ -31,7 +31,7 @@
     function spawn(lane) {
       const runway=e.runways[lane], id=++serial;
       const spec=options.fleet[(id-1)%options.fleet.length];
-      const ring=options.holds[lane], p={id,lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
+      const ring=options.holds[lane], p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
         x:ring[0][0],y:ring[0][1],a:0,route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
         ring,custom:[],service:0};
       sim.planes.push(p);
@@ -80,14 +80,14 @@
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
         case 'push':release(p);sim.stands[p.i]=null;move(p,'backtrack',[r.entry]);break;
         case 'backtrack':move(p,'takeoff',p.r.takeoff.slice(1));break;
-        case 'takeoff':releaseRunway(p);p.state='gone';sim.departures++;break;
+        case 'takeoff':releaseRunway(p);p.state='gone';sim.departures++;sim.departedTypes.add(p.type);sim.departedLanes.add(p.lane);break;
       }
     }
     sim.step=dt=>{
       if(sim.collision)return;
       sim.time+=dt;
       e.runways.forEach((_,lane)=>{
-        if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.lane===lane)&&sim.planes.length<options.cap)spawn(lane);
+        if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.origin===lane)&&sim.planes.length<options.cap)spawn(lane);
         dispatch(lane);
       });
       sim.parallel ||= sim.owners.filter(x=>x!==null).length>1;
