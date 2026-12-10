@@ -2,7 +2,7 @@
 const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
 let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
-const tpeArt=new Image();tpeArt.src='assets/TPE.webp';
+const tpeArt=new Image();
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
 pos=function(ev){if(airport==='TPE'||airport==='TSA'){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
@@ -40,6 +40,8 @@ function setup(){
   mode=$('mode').value;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src='assets/TPE.webp';
+  if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
   c.style.objectFit=['TPE','TSA'].includes(airport)?'fill':'contain';
