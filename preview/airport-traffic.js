@@ -75,7 +75,7 @@
           if(gate<0) continue;
           p.i=gate;p.r=e.routes(gate);sim.stands[gate]=p.id;
           sim.overlap ||= sim.planes.some(q=>q.lane===lane&&q.state==='service');
-          move(p,'approach',[...p.custom,p.r.landing[0]]);
+          move(p,'approach',[...(p.manualPending?p.route:p.custom),p.r.landing[0]]);p.manualPending=false;
         }
         p.request=null;sim.owners[lane]=p.id;return;
       }
@@ -83,6 +83,8 @@
     sim.assign=(p,lane,points=[])=>{
       if(p.state!=='air'||!e.runways[lane]) return false;
       p.lane=lane;p.custom=points.slice();p.request=sim.time;
+      // Follow the drawn approach while queued, stopping short of the runway.
+      if(points.length){const entry=e.runways[lane].entry;const safe=points.filter(q=>distance(q,entry)>95);p.route=safe.slice();p.custom=p.route.slice();p.manualPending=true;}
       return true;
     };
     function update(p,dt) {
@@ -98,7 +100,7 @@
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
-        case 'air':p.route=p.ring.slice();break;
+        case 'air':p.route=p.ring.slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
