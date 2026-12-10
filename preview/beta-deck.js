@@ -39,8 +39,9 @@ function setup(){
   mode=$('mode').value;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
-  airMargin=airport==='TPE'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
+  airMargin=airport!=='TSA'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
   c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
   $('airportName').textContent=layouts[airport].name+' '+airport;
@@ -58,7 +59,7 @@ function setup(){
     if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
-      holds:(airport==='TPE'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport==='TPE'&&mode==='free'?(x-.5)*2*airMargin:0),y*H])),
+      holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H])),
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
