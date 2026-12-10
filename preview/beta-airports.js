@@ -12,7 +12,7 @@
   const milestones=[[1,'ATR72','A320','B737'],[6,'E190','A321neo'],[11,'A330','B777'],[21,'B787','A350'],[31,'B777F'],[41,'B747-8'],[46,'A380']];
   const all=milestones.flatMap(row=>row.slice(1));
   function geometry(id){
-    if(id==='TPE')return root.SkyFlowGeometry.TPE;
+    if(root.SkyFlowGeometry[id])return root.SkyFlowGeometry[id];
     const g={runways:[],gates:[],taxiways:[],holds:[]},norm=(x,y)=>[x/1031,y/562];
     layouts[id].lanes.forEach(([x,y,end,ey,gy,stands],lane)=>{
       const exit=end+(x-end)*.09, exitY=ey+(y-ey)*.09, spine=(gy+exitY)/2;
