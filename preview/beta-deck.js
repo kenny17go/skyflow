@@ -71,7 +71,7 @@ function setup(){
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
-  if(!drag)s.step(dt);P=s.planes;t=s.time;arr=s.arrivals;dep=s.departures;
+  s.step(dt,drag);P=s.planes;t=s.time;arr=s.arrivals;dep=s.departures;
   if(arr>previous)tone('land');if(dep>previousDepartures)tone('dep');
   if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
   if(s.collision){
@@ -120,7 +120,7 @@ function drawBeta(){
     const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
     const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
     const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
-    boxes.push(b);line([[p.x,p.y],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
+    p.labelBox=b;boxes.push(b);line([[p.x,p.y],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
     rr(b.x,b.y,w,h,5,'#faffffed');rr(b.x+2,b.y+2,5,h-4,2,p.spec[5]<=43?'#2789df':p.spec[5]<=46?'#e8b82f':'#ed652e');g.fillStyle='#173e50';g.fillText(label,b.x+w/2+3,b.y+14);
   }
   g.restore();
@@ -138,9 +138,11 @@ c.onpointerdown=ev=>{
   if(!betaScene)return legacyPointer.down(ev);
   if(!run||mode==='watch')return;
   const [x,y]=pos(ev);
-  const p=P.filter(p=>p.state==='air').sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+  const eligible=P.filter(p=>p.state==='air');
+  const labelHit=eligible.find(p=>{const b=p.labelBox;return b&&x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8});
+  const p=labelHit||eligible.sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
   const rect=c.getBoundingClientRect(), touchScale=previewScale();
-  if(!p||Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale))return;
+  if(!p||(!labelHit&&Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale)))return;
   sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
 function snapRadius(lane){return Math.max(95,42/previewScale())*(airport==='TPE'&&lane===1?1.25:1)}
