@@ -1,6 +1,10 @@
 // The first five career stages keep the accepted Songshan simulation.
 const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
-let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
+let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0, camera=1;
+function careerZoom(l){return l<=10?1:l<=20?.9:l<=30?.8:l<=40?.7:l<=45?.65:.6}
+function screenPoint(x,y){return [W/2+(x-W/2)*camera,H/2+(y-H/2)*camera]}
+function worldPoint(x,y){return [W/2+(x-W/2)/camera,H/2+(y-H/2)/camera]}
+function worldBounds(){const a=worldPoint(0,0),b=worldPoint(W,H);return [a[0],a[1],b[0],b[1]]}
 const basePos=pos, baseCrashDraw=crashDraw;
 const tpeArt=new Image(),mleArt=new Image(),hndArt=new Image(),hkgArt=new Image(),sinArt=new Image();
 // Loading screen is drawn without external assets.
@@ -22,8 +26,8 @@ const originalDraw=draw;
 draw=function(){if(!artReady()){loadingArt();return}originalDraw()};
 
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
-pos=function(ev){if(['TPE','TSA','MLE','HND','HKG','SIN'].includes(airport)){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
-crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
+pos=function(ev){if(['TPE','TSA','MLE','HND','HKG','SIN'].includes(airport)){const b=c.getBoundingClientRect();return worldPoint((ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height)}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+crashDraw=function(now){g.save();g.translate(airMargin+W*(1-camera)/2,H*(1-camera)/2);g.scale(camera,camera);baseCrashDraw(now);g.restore()};
 const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
 function record(){
   try{return JSON.parse(localStorage.getItem('skyflowBetaRecords')||'{}')||{}}catch{return {}}
@@ -56,6 +60,7 @@ function checkMission(){
 }
 function setup(){
   mode=$('mode').value;
+  camera=mode==='career'?careerZoom(level):1;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
@@ -85,7 +90,7 @@ function setup(){
     if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
-      holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H])),
+      holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H]).map(([x,y])=>worldPoint(x,y))),
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
@@ -109,6 +114,8 @@ function stepBeta(dt){
 function routeColor(p){return p.spec[5]<=43?'#2789df':p.spec[5]<=46?'#e8b82f':'#ed652e'}
 function drawBeta(){
   g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
+  if(camera<1){g.fillStyle='#c2dce1';g.fillRect(0,0,W,H);g.strokeStyle='#ffffff40';g.lineWidth=1;for(let x=0;x<W;x+=80){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
+  g.save();g.translate(W*(1-camera)/2,H*(1-camera)/2);g.scale(camera,camera);
   const art=['TPE','MLE','HND','HKG','SIN'].includes(airport)&&artReady();
   if(art)g.drawImage(selectedArt(),0,0,W,H);
   else if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
@@ -137,18 +144,19 @@ function drawBeta(){
     if(p.state==='service'){const f=Math.max(0,Math.min(1,1-p.service/p.spec[6])),vx=p.x+20+Math.sin(f*Math.PI)*12,vy=p.y+15;rr(vx,vy,15,8,2,'#f4d47c');rr(vx+2,vy+1,5,5,1,'#e6f6ff');oval(vx+3,vy+8,2,2,'#344653');oval(vx+12,vy+8,2,2,'#344653');rr(p.x-22,p.y+26,44,5,2,'#ffffffaa');rr(p.x-22,p.y+26,44*f,5,2,'#35c98a');}
     if(air){const d=Math.min(Infinity,...aircraft.filter(q=>q!==p&&['air','approach'].includes(q.state)).map(q=>Math.hypot(q.x-p.x,q.y-p.y)));if(d<65){g.beginPath();g.arc(p.x,p.y,d<45?38:52,0,Math.PI*2);g.strokeStyle=d<45?'#ff514d':'#ffd34f';g.lineWidth=4;g.stroke();}}
   }
-  const boxes=aircraft.map(p=>({x:p.x-16,y:p.y-16,w:32,h:32}));
+  g.restore();
+  const boxes=aircraft.map(p=>{const [x,y]=screenPoint(p.x,p.y);return {x:x-16*camera,y:y-16*camera,w:32*camera,h:32*camera}});
   const status={air:'盤旋',approach:'進場',landing:'降落',taxi:'滑行',ready:'待推出',push:'推出',backtrack:'回滑',takeoff:'起飛'};
   for(const p of aircraft){
-    if(p.x< -airMargin||p.x>W+airMargin||p.y<0||p.y>H)continue;
+    const [sx,sy]=screenPoint(p.x,p.y);if(sx<0||sx>W||sy<0||sy>H)continue;
     const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
     const label=p.name+' '+p.type+(p.state==='air'?'': ' · '+(betaScene.gates[p.i]?.id||'')+' '+state);
     g.font='bold 12px system-ui';
     const w=Math.ceil(g.measureText(label).width)+20,h=20;
     const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
-    const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
+    const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,sx+dx-w/2)),y:Math.max(1,Math.min(H-h-1,sy+dy-h/2)),w,h}));
     const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
-    p.labelBox=b;boxes.push(b);line([[p.x,p.y],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
+    const [bx,by]=worldPoint(b.x,b.y);p.labelBox={x:bx,y:by,w:b.w/camera,h:b.h/camera};boxes.push(b);line([[sx,sy],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
     rr(b.x,b.y,w,h,5,'#faffffed');rr(b.x+2,b.y+2,5,h-4,2,routeColor(p));g.fillStyle='#173e50';g.fillText(label,b.x+w/2+3,b.y+14);
   }
   g.restore();
@@ -172,13 +180,13 @@ c.onpointerdown=ev=>{
   const labelHit=eligible.filter(p=>{const b=p.labelBox;return b&&x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8}).sort((a,b)=>Math.hypot(x-a.labelBox.x-a.labelBox.w/2,y-a.labelBox.y-a.labelBox.h/2)-Math.hypot(x-b.labelBox.x-b.labelBox.w/2,y-b.labelBox.y-b.labelBox.h/2))[0];
   const p=labelHit||eligible.sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
   const rect=c.getBoundingClientRect(), touchScale=previewScale();
-  if(!p||(!labelHit&&Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale)))return;
+  if(!p||(!labelHit&&Math.hypot(x-p.x,y-p.y)>Math.max(75,32/(touchScale*camera))))return;
   activePointer=ev.pointerId;sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
-function snapRadius(lane){return Math.max(95,42/previewScale())*(airport==='TPE'&&lane===1?1.25:1)}
+function snapRadius(lane){return Math.max(95,42/(previewScale()*camera))*(airport==='TPE'&&lane===1?1.25:1)}
 function appendPoint(ev){
   if(!drag||ev.pointerId!==activePointer)return;
-  const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))];
+  const raw=pos(ev),[left,top,right,bottom]=worldBounds(),q=[Math.max(left+20,Math.min(right-20,raw[0])),Math.max(top+20,Math.min(bottom-20,raw[1]))];
   if(snap)trace.pop();
   const previous=betaSnap;
   const a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
