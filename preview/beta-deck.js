@@ -2,9 +2,9 @@
 const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
 let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
-const tpeArt=new Image(),mleArt=new Image(),hndArt=new Image();
+const tpeArt=new Image(),mleArt=new Image(),hndArt=new Image(),hkgArt=new Image();
 // Loading screen is drawn without external assets.
-function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:airport==='MLE'?mleArt:airport==='HND'?hndArt:null}
+function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:airport==='MLE'?mleArt:airport==='HND'?hndArt:airport==='HKG'?hkgArt:null}
 function artReady(){const a=selectedArt();return !a||(a.complete&&a.naturalWidth>0)}
 function loadingArt(){
  const a=selectedArt(),failed=a&&a.complete&&!a.naturalWidth;
@@ -22,7 +22,7 @@ const originalDraw=draw;
 draw=function(){if(!artReady()){loadingArt();return}originalDraw()};
 
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
-pos=function(ev){if(['TPE','TSA','MLE','HND'].includes(airport)){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+pos=function(ev){if(['TPE','TSA','MLE','HND','HKG'].includes(airport)){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
 const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
 function record(){
@@ -58,14 +58,15 @@ function setup(){
   mode=$('mode').value;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='assets/HKG.webp';
   if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
   if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE.webp';
   if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src='assets/TPE.webp';
   if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
   const rect=c.getBoundingClientRect();
-  c.style.objectFit=['TPE','TSA','MLE','HND'].includes(airport)?'fill':'contain';
-  airMargin=airport!=='TSA'&&airport!=='TPE'&&airport!=='MLE'&&airport!=='HND'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
+  c.style.objectFit=['TPE','TSA','MLE','HND','HKG'].includes(airport)?'fill':'contain';
+  airMargin=airport!=='TSA'&&airport!=='TPE'&&airport!=='MLE'&&airport!=='HND'&&airport!=='HKG'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
   c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
   $('airportName').textContent=layouts[airport].name+' '+airport;
@@ -87,7 +88,7 @@ function setup(){
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
-  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE','HND'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
+  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE','HND','HKG'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
@@ -106,7 +107,7 @@ function stepBeta(dt){
 }
 function drawBeta(){
   g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
-  const art=['TPE','MLE','HND'].includes(airport)&&artReady();
+  const art=['TPE','MLE','HND','HKG'].includes(airport)&&artReady();
   if(art)g.drawImage(selectedArt(),0,0,W,H);
   else if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
