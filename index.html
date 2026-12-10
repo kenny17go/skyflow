@@ -1,9 +1,665 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#fff7e8"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.json"><title>SkyFlow 世界機場物語</title><style>*{box-sizing:border-box}body{margin:0;background:#fff7e8;color:#365f58;font:15px system-ui}main{max-width:1200px;margin:auto;padding:8px}header,nav,aside{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}header{justify-content:space-between}button,select{font:inherit;color:inherit;background:#fffdf5;border:1px solid #a9c8b3;border-radius:10px;padding:10px;min-height:44px}button:disabled{opacity:.45}button.primary{background:#b9dfb4}canvas{width:100%;display:block;border-radius:12px;touch-action:none}#panel{background:#e6efd8;padding:10px;border-radius:12px}#levels{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}#levels[hidden]{display:none}#actions button{margin:3px}#build button{margin:3px}@media(orientation:landscape) and (max-height:600px){.game{display:grid;grid-template-columns: minmax(0,3fr) minmax(180px,1fr);gap:8px}canvas{max-height:65vh;object-fit:contain;aspect-ratio:5/3}#panel{max-height:75vh;overflow:auto}}</style><main><header><strong>✈ SkyFlow｜世界機場物語 V2.0</strong><button id="fleetbtn">✈ 航空圖鑑</button><button id="passport">📔 護照</button><button id="backup">存檔備份</button></header><aside><a href="./tsa.html" style="display:block;background:#174b50;color:white;padding:12px;border-radius:10px;text-decoration:none;font-weight:bold">✈ 松山機場 V2.1.28 新版遊玩</a><small>先行版獨立存檔｜原有 50 關生涯仍可在本頁遊玩</small></aside><div id="backupPanel" hidden><button id="exportSave">匯出存檔</button><button id="importSave">匯入存檔</button><input id="saveFile" type="file" accept=".json,application/json" hidden><p id="offlineStatus" role="status">離線資源尚未確認</p></div><div id="fleet" hidden style="background:#e6efd8;padding:10px;border-radius:12px"></div><div id="levels" hidden></div><nav><select id="airport"></select><select id="mode"><option value="0">生涯</option><option value="1">挑戰</option><option value="2">觀賞</option></select><button id="start" class="primary">開始</button><button id="speed">1×</button><button id="light">☀️</button><button id="zoom">＋</button><button id="overview">全景</button></nav><div id="stats"></div><div class="game"><canvas id="map" width="1000" height="600"></canvas><div id="panel"><b id="mission"></b><p id="msg">選擇開始</p><div id="actions"></div><button id="next" disabled>下一關</button><button id="expand">🏗 擴建</button><div id="build" hidden></div><div id="flights"></div></div></div></main><script>
-const $=id=>document.getElementById(id),c=$('map'),g=c.getContext('2d');const airports=[['TSA','台北松山',1,5,1,'台灣茶屋','城市觀景台'],['TPE','桃園國際',6,15,2,'珍珠奶茶','伴手禮'],['MLE','馬爾地夫',16,20,1,'椰子飲品','水上屋'],['HND','東京羽田',21,30,3,'日式茶屋','櫻花庭園'],['HKG','香港國際',31,40,3,'港式茶餐廳','海景台'],['SIN','新加坡樟宜',41,50,3,'南洋咖啡','熱帶花園']];const missions=Array.from({length:50},(_,i)=>{let a=airports.findIndex(x=>i+1>=x[2]&&i+1<=x[3]);return {a,goal:2+Math.floor(i/10),kind:['dep','arr','manual','fast','dep','multi','dep','fast','dep','dep'][i%10],limit:a===2?180:105,rain:i%10===8,night:i%10===9,interval:Math.max(14,30-i*.28)}});let data={money:1000,unlocked:1,stars:{},build:airports.map(()=>[0,0,0,0,0])};try{let d=JSON.parse(localStorage.getItem('skyflowRC')||localStorage.getItem('skyflow19'));if(d&&d.build?.length===6&&d.stars&&Number.isFinite(d.money))data=d}catch{}if(!Array.isArray(data.disabledFleet))data.disabledFleet=[];const fleet=[['ATR72',1,0,8,80,'prop'],['A320',1,1,10,100,'jet'],['B737',1,1,10,100,'jet'],['A321neo',6,1,11,115,'jet'],['A330',6,2,14,145,'wide'],['B777',6,2,15,155,'wide'],['E190',16,1,9,95,'jet'],['B787',21,2,14,150,'wide'],['A350',21,2,14,155,'wide'],['B747-8',31,3,18,190,'jumbo'],['B777F',31,3,16,175,'cargo'],['A380',41,3,20,210,'double']];const caps=[1,2,2,2,3,3];function eligible(k){return fleet[k][1]<=data.unlocked&&fleet[k][2]<=caps[ai]&&(fleet[k][2]<3||B()[2]>=1)}function pool(){let a=fleet.map((_,i)=>i).filter(eligible),b=a.filter(i=>!data.disabledFleet.includes(i));return b.length?b:a}function fleetUI(){let e=$('fleet');e.replaceChildren();let h=document.createElement('p');h.textContent='航空圖鑑 '+fleet.filter(f=>f[1]<=data.unlocked).length+'/12｜勾選希望引進的機型；巨型及貨機須在香港或新加坡擴建航廈。';e.append(h);fleet.forEach((f,i)=>{let row=document.createElement('div'),b=button((data.disabledFleet.includes(i)?'○ ':'✓ ')+f[0],()=>{if(data.disabledFleet.includes(i))data.disabledFleet=data.disabledFleet.filter(k=>k!==i);else if(pool().length>1)data.disabledFleet.push(i);save();fleetUI()});b.disabled=!eligible(i);row.append(b,document.createTextNode(' '+(f[1]>data.unlocked?'第'+f[1]+'關解鎖':!eligible(i)?'本站未具備接待條件':f[3]+'秒地勤 · '+f[4]+'金幣')));e.append(row)})} let level=Math.max(1,Math.min(50,data.unlocked)),ai=missions[level-1].a,mode=0,R=[],P=[],sel=null,t=0,arr=0,dep=0,manual=0,fast=0,used=new Set(),running=false,started=false,won=false,sp=1,night=false,spawnAt=0,id=0,safe=100;const m=()=>missions[level-1],B=()=>data.build[ai];function save(){try{localStorage.setItem('skyflowRC',JSON.stringify(data))}catch{}}function say(s){$('msg').textContent=s}function layout(){R=Array.from({length:airports[ai][4]},(_,i)=>({y:airports[ai][4]===1?270:airports[ai][4]===2?155+i*290:65+i*195,owner:null,clear:0,gates:Array(3+B()[0]).fill(null)}))}function reset(){running=started=won=false;P=[];sel=null;t=arr=dep=manual=fast=id=0;safe=100;used.clear();night=mode===0&&m().night;layout();$('start').textContent='開始';say('準備好就開始旅行');renderUI()}function spawn(){let n=++id,choices=pool(),k=choices[(n-1)%choices.length];P.push({id:n,k,name:['BR','CI','JX','NH','SQ','CX'][n%6]+(100+n),x:35,y:n%2?35:565,s:0,r:-1,gate:-1,born:t,age:0,hold:false})}function land(p,i){let r=R[i];if(!p||p.s!==0||r.owner||r.clear>t)return false;let j=r.gates.indexOf(null);if(j<0)return false;r.owner=p.id;r.gates[j]=p.id;p.r=i;p.gate=j;p.s=1;p.age=0;return true}function push(p,user){let r=R[p.r];if(p.s!==4||r.owner||r.clear>t)return false;r.owner=p.id;p.s=5;p.age=0;if(user)manual++;return true}function take(p){if(p.s!==6||R[p.r].owner!==p.id)return false;p.s=7;p.age=0;return true}function step(dt,bot=false){if(won)return;t+=dt;if(t>=spawnAt){if(P.length<12)spawn();spawnAt=t+(mode===1?12:m().interval)}for(let p of P){p.age+=dt;let r=R[p.r];if(p.s===0){p.x=65+45*Math.cos(t*.16+p.id*2.4);p.y=300+235*Math.sin(t*.16+p.id*2.4);if(bot||mode===2){for(let i=0;i<R.length;i++)if(land(p,i))break}if(p.s===0&&mode===1&&t-p.born>220){p.s=8;safe=Math.max(0,safe-10)}}else if(p.s===1&&p.age>=12){p.s=2;p.age=0;arr++}else if(p.s===2&&p.age>=8){p.s=3;p.age=0;r.owner=null;r.clear=t+3}else if(p.s===3&&p.age>=Math.max(4,fleet[p.k][3]-B()[1]*3)){p.s=4;p.age=0}else if(p.s===4&&(bot||mode===2||m().kind!=='manual'))push(p,bot&&m().kind==='manual');else if(p.s===5&&p.age>=8){p.s=6;p.age=0;r.gates[p.gate]=null}else if(p.s===6&&(bot||mode===2))take(p);else if(p.s===7&&p.age>=8){p.s=8;r.owner=null;r.clear=t+3;dep++;used.add(p.r);if(t-p.born<=m().limit)fast++;if(mode!==2&&!bot){data.money+=fleet[p.k][4]+B()[2]*25+B()[3]*15+B()[4]*10;save()}}}P=P.filter(p=>p.s!==8);if(sel&&!P.includes(sel))sel=null;let [n,target]=objective();if(mode===0&&n>=target){won=true;running=false;if(!bot){let stars=safe>=94?3:safe>=80?2:1;if(!data.stars[level])data.money+=200+stars*50;data.stars[level]=Math.max(data.stars[level]||0,stars);data.unlocked=Math.max(data.unlocked,Math.min(50,level+1));save();say('任務完成！ ⭐'.repeat(1)+ '★'.repeat(stars));}}if(mode===1&&safe===0){running=false;started=false;$('start').textContent='重新開始';say('挑戰結束')}}function objective(){let q=m();return q.kind==='arr'?[arr,q.goal,'降落']:q.kind==='manual'?[manual,q.goal,'手動推出']:q.kind==='fast'?[fast,q.goal,q.limit+'秒內周轉']:q.kind==='multi'?[Math.min(dep,q.goal)+(used.size>=Math.min(2,R.length)?1:0),q.goal+1,'多跑道調度']:[dep,q.goal,'完成離場']}
-function rect(x,y,w,h,col,r=5){g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}function oval(x,y,a,b,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()}function text(s,x,y,n=15,col='#365f58'){g.fillStyle=col;g.font='bold '+n+'px system-ui';g.fillText(s,x,y)}function line(x,y,X,Y,col,w=2){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}function tree(x,y,pink=false){oval(x+4,y+7,15,6,'#70996a44');rect(x-2,y,4,17,'#a58b68');oval(x,y,14,17,pink?'#e8b1c5':'#80b68b');oval(x-5,y-5,9,10,pink?'#f7d6e1':'#add398')}let zoom=1,panX=0,panY=0;function draw(){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,1000,600);g.setTransform(zoom,0,0,zoom,panX,panY);rect(0,0,1000,600,ai>=2?'#92d1dc':'#c9e0ac',0);if(ai>=2){oval(500,300,498,298,'#b5e4df');oval(500,300,490,290,'#f1e5b8');oval(500,300,478,278,'#c7dfad');for(let i=0;i<36;i++){let x=(i*137+t*3)%1000,y=i*79%600;if(x<35||x>965||y<20||y>580)line(x,y,x+18,y,'#e4f6ef',2)}}for(let i=0;i<180;i++){let x=(i*137.3)%1000,y=(i*83.7)%600;oval(x,y,2,1,'#ffffff35')}for(let i=0;i<10;i++){if(ai===1){rect(i*100,5,95,45,i%2?'#a9c981':'#b9d38b');for(let j=0;j<4;j++)line(i*100+5,12+j*9,i*100+90,12+j*9,'#e3edb5')}else tree(40+i*100,30,ai===3)}if(ai===0){rect(0,0,1000,25,'#9bd2dc');for(let i=0;i<8;i++)rect(890+i*3,550-i*22,55-i*6,24,'#82b5b3');text('TAIPEI 101',875,575)}if(ai===1){line(0,575,1000,575,'#aab8b1',15);for(let i=0;i<5;i++)rect((t*60)%1100-200+i*42,562,40,18,'#fff4db');text('台灣高鐵',830,595)}if(ai===2){for(let i=0;i<7;i++){let x=140+i*110;line(x,480,x,550,'#b69f80',5);rect(x-18,540,36,25,'#e6bc90');tree(x,470)}text('Indian Ocean',800,585)}if(ai===3){g.fillStyle='#91b7a6';g.beginPath();g.moveTo(800,75);g.lineTo(900,0);g.lineTo(990,75);g.fill();text('富士山・東京灣',790,590)}if(ai===4){line(790,550,1000,590,'#e9e1cc',15);text('香港・赤鱲角',20,585)}if(ai===5){oval(920,565,55,25,'#e3eee0');oval(920,565,32,15,'#8dc9d3');text('JEWEL',895,570)}R.forEach((r,i)=>{let y=r.y;rect(134,y-27,742,54,'#e7e5cf');rect(140,y-22,730,44,'#7f8e90');for(let x=145;x<870;x+=24){oval(x,y-25,2,2,'#fff3bd');oval(x,y+25,2,2,'#fff3bd')}for(let j=-14;j<=14;j+=7){line(151,y+j,167,y+j,'#fff8e8',2);line(842,y+j,858,y+j,'#fff8e8',2)}for(let x=170;x<850;x+=40)line(x,y,x+20,y,'#fff8e8',3);rect(140,y+39,730,17,'#a9b8ae');rect(280,y+78,400+B()[2]*50,32,'#f3e0bd');rect(290,y+83,380+B()[2]*50,12,'#a5cdd8');for(let x=295;x<660+B()[2]*50;x+=23)rect(x,y+85,16,8,night?'#ffe1a0':'#d8eff0',2);text(airports[ai][0]+' 航廈',450,y+106,12);rect(65,y-18,65,36,r.owner?'#f4d4a0':'#d7edc4');text('RWY '+(i+1),70,y+5,13);r.gates.forEach((p,j)=>{let x=330+j*85;line(x,y+48,x,y+74,'#a9b8ae',12);rect(x-20,y+59,40,22,p?'#efd6a6':'#dce7d0');text(String.fromCharCode(65+i)+(j+1),x-10,y+74,11)})});if(B()[3]){rect(8,350,110,34,'#f4d6b2');text(airports[ai][5],15,372,12)}if(B()[4]){rect(880,350,112,34,'#b3d7a4');text(airports[ai][6],885,372,12)}for(let p of P){let r=R[p.r],gx=330+p.gate*85;if(p.s===1){p.x=100+Math.min(1,p.age/12)*770;p.y=r.y}else if(p.s===2){let f=Math.min(1,p.age/8);p.x=f<.2?870:f<.8?870+(gx-870)*(f-.2)/.6:gx;p.y=r.y+(f<.2?48*f/.2:f<.8?48:48+22*(f-.8)/.2)}else if(p.s===3||p.s===4){p.x=gx;p.y=r.y+70}else if(p.s===5){let f=Math.min(1,p.age/8);p.x=f<.2?gx:f<.8?gx+(140-gx)*(f-.2)/.6:140;p.y=r.y+(f<.2?70-22*f/.2:f<.8?48:48*(1-f)/.2)}else if(p.s===6){p.x=140;p.y=r.y}else if(p.s===7){p.x=140+900*Math.min(1,p.age/8);p.y=r.y}g.save();g.translate(p.x,p.y);if(p.s===2||p.s===5){let f=p.age/8;g.rotate(f<.2?(p.s===2?Math.PI/2:-Math.PI/2):f<.8?Math.PI:p.s===2?Math.PI/2:-Math.PI/2)}let model=fleet[p.k],scale=[.75,1,1.18,1.35][model[2]];g.scale(scale,scale);oval(4,5,24,12,'#456d7033');g.beginPath();g.moveTo(9,-5);g.lineTo(-9,-27);g.lineTo(-17,-27);g.lineTo(-10,0);g.lineTo(-17,27);g.lineTo(-9,27);g.lineTo(9,5);g.closePath();g.fillStyle='#e4ece5';g.fill();rect(-24,-15,8,30,'#9dbdc0');rect(-26,-6,52,12,'#fffdf4',6);rect(13,-4,8,8,'#8ebdca');rect(-22,-4,25,3,['#7dbb9e','#8db8df','#e9a38b'][p.id%3]);if(model[5]==='prop'){for(let y of [-15,15]){rect(-3,y-3,14,6,'#9ab3ad');line(11,y-8,11,y+8,'#526d70',2)}}if(model[5]==='jumbo'||model[5]==='double'){rect(0,-8,21,5,'#d1e4e5');if(model[5]==='double')rect(-19,3,39,3,'#b1cdd0')}if(model[5]==='cargo')rect(-14,-5,12,10,'#e7b779');g.restore();rect(Math.min(925,p.x+12),Math.max(0,p.y-32),72,22,p===sel?'#ffe0a1':'#fffdf4');text(p.name,Math.min(930,p.x+17),Math.max(15,p.y-17),13)}if(night)rect(0,0,1000,600,'#24385e55',0);if(mode===0&&m().rain)for(let i=0;i<45;i++){let x=(i*97+t*70)%1000,y=(i*53+t*150)%600;line(x,y,x-4,y+10,'#effaff99')}}
-function button(s,fn){let b=document.createElement('button');b.textContent=s;b.onclick=()=>{fn();renderUI()};return b}function renderUI(){let [n,target,label]=objective();$('stats').textContent=`🪙 ${data.money}　🛬 ${arr}　🛫 ${dep}　💚 ${safe}`;$('mission').textContent=mode===0?`第 ${level}/50 關 · ${label} ${Math.min(n,target)}/${target}`:mode===2?'自動觀賞':'自由挑戰';$('next').disabled=!won||level===50;let e=$('actions');let key=JSON.stringify([sel?.id,sel?.s,P.map(p=>[p.id,p.s]),ai]);if(e.dataset.key===key)return;e.dataset.key=key;e.replaceChildren();if(sel){e.append(document.createTextNode(sel.name+' · '+fleet[sel.k][0]+' '));if(sel.s===0)R.forEach((r,i)=>e.append(button('跑道 '+(i+1)+' 降落',()=>{if(!land(sel,i))say('跑道或機位忙碌')})));if(sel.s===4)e.append(button('推出',()=>push(sel,true)));if(sel.s===6)e.append(button('起飛',()=>take(sel)))}e.append(button('下一架',()=>{sel=P.find(p=>p!==sel&&p.s===6)||P.find(p=>p!==sel&&p.s===4)||P.find(p=>p!==sel&&p.s===0)||null}));let f=$('flights');f.replaceChildren();for(let p of P.filter(p=>[0,4,6].includes(p.s)))f.append(button(p.name+' '+fleet[p.k][0]+[' 進場','','','',' 推出','',' 起飛'][p.s],()=>sel=p));}function build(){let e=$('build');e.replaceChildren();['登機門','地勤中心','航廈',airports[ai][5],airports[ai][6]].forEach((s,i)=>{let cost=[400,500,700,250,350][i]*(B()[i]+1),b=button(s+' '+B()[i]+'級 · '+cost,()=>{data.money-=cost;B()[i]++;if(i===0)layout();save();build();if(!$('fleet').hidden)fleetUI()});b.disabled=data.money<cost||B()[i]>=[2,3,2,1,1][i]||(i===0&&started);e.append(b)})}airports.forEach((a,i)=>$('airport').add(new Option(a[1],i)));$('airport').value=ai;$('airport').onchange=()=>{ai=+$('airport').value;mode=2;$('mode').value=2;reset()};$('mode').onchange=()=>{mode=+$('mode').value;if(mode===0){ai=m().a;$('airport').value=ai}reset()};$('start').onclick=()=>{if(won)return;if(!started){if(safe===0)reset();started=true;spawn();spawn();spawnAt=18}running=!running;$('start').textContent=running?'暫停':'繼續';build()};$('speed').onclick=()=>{sp=sp%3+1;$('speed').textContent=sp+'×'};$('light').onclick=()=>night=!night;$('next').onclick=()=>{if(won&&level<50){level++;ai=m().a;$('airport').value=ai;reset()}};$('fleetbtn').onclick=()=>{$('fleet').hidden=!$('fleet').hidden;fleetUI()};$('expand').onclick=()=>{$('build').hidden=!$('build').hidden;build()};$('passport').onclick=()=>{let e=$('levels');e.hidden=!e.hidden;e.replaceChildren();for(let i=1;i<=50;i++){let b=button(i+(data.stars[i]?' ★'.repeat(data.stars[i]):''),()=>{level=i;mode=0;$('mode').value=0;ai=m().a;$('airport').value=ai;reset();e.hidden=true});b.disabled=i>data.unlocked;e.append(b)}};function clamp(){panX=Math.max(1000*(1-zoom),Math.min(0,panX));panY=Math.max(600*(1-zoom),Math.min(0,panY))}function point(e){let b=c.getBoundingClientRect();return [(e.clientX-b.left)*1000/b.width,(e.clientY-b.top)*600/b.height]}let pointers=new Map(),gesture=null,moved=false;function setZoom(v){let old=zoom;zoom=Math.max(1,Math.min(3,v));panX=500-(500-panX)*zoom/old;panY=300-(300-panY)*zoom/old;clamp()}$('zoom').onclick=()=>setZoom(zoom+.5);$('overview').onclick=()=>{zoom=1;panX=panY=0};c.onpointerdown=e=>{let q=point(e);pointers.set(e.pointerId,q);c.setPointerCapture(e.pointerId);if(pointers.size===1){gesture={q,x:panX,y:panY};moved=false}else if(pointers.size===2){let [a,b]=pointers.values();gesture={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:zoom};moved=true}};c.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let q=point(e);pointers.set(e.pointerId,q);if(pointers.size===2&&gesture?.d){let [a,b]=pointers.values();setZoom(gesture.z*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(1,gesture.d))}else if(gesture?.q){let dx=q[0]-gesture.q[0],dy=q[1]-gesture.q[1];if(Math.hypot(dx,dy)>12)moved=true;if(moved){panX=gesture.x+dx;panY=gesture.y+dy;clamp()}}};c.onpointerup=e=>{pointers.delete(e.pointerId);if(!moved&&gesture?.q){let q=point(e),x=(q[0]-panX)/zoom,y=(q[1]-panY)/zoom;let p=P.find(p=>x>=Math.min(925,p.x+12)&&x<=Math.min(925,p.x+12)+72&&y>=Math.max(0,p.y-32)&&y<=Math.max(0,p.y-32)+22)||P.slice().sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(p&&Math.hypot(p.x-x,p.y-y)<80)sel=p;else if(sel?.s===0){let i=R.findIndex(r=>Math.abs(r.y-y)<35);if(i>=0)land(sel,i)}renderUI()}if(!pointers.size)gesture=null};c.onpointercancel=()=>{pointers.clear();gesture=null};reset();let last=0,ui=0;function frame(now){let dt=Math.min(.05,(now-last)/1000||0);last=now;if(running)step(dt*sp);draw();ui+=dt;if(ui>.6){renderUI();ui=0}requestAnimationFrame(frame)}requestAnimationFrame(frame);window.testAll=()=>{let oldLevel=level,oldAi=ai,oldMode=mode,oldUnlocked=data.unlocked,oldDisabled=data.disabledFleet;data.disabledFleet=[];let results=[];for(let i=1;i<=50;i++){level=i;data.unlocked=i;ai=m().a;mode=0;reset();spawn();spawn();spawnAt=18;for(let j=0;j<7200&&!won;j++)step(.25,true);results.push({level:i,passed:won,time:t})}data.unlocked=oldUnlocked;data.disabledFleet=oldDisabled;level=oldLevel;ai=oldAi;mode=oldMode;reset();return results};function validSave(d){return d&&Number.isSafeInteger(d.money)&&d.money>=0&&Number.isInteger(d.unlocked)&&d.unlocked>=1&&d.unlocked<=50&&d.stars&&typeof d.stars==='object'&&!Array.isArray(d.stars)&&Object.entries(d.stars).every(([k,v])=>/^([1-9]|[1-4][0-9]|50)$/.test(k)&&Number.isInteger(v)&&v>=1&&v<=3)&&Array.isArray(d.build)&&d.build.length===6&&d.build.every(b=>Array.isArray(b)&&b.length===5&&b.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=[2,3,2,1,1][i]))&&Array.isArray(d.disabledFleet)&&d.disabledFleet.every(v=>Number.isInteger(v)&&v>=0&&v<12)}
-$('backup').onclick=()=>$('backupPanel').hidden=!$('backupPanel').hidden;
-$('exportSave').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify({game:'SkyFlow',version:2,data},null,2)],{type:'application/json'}));a.href=u;a.download='SkyFlow-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
-$('importSave').onclick=()=>$('saveFile').click();$('saveFile').onchange=async()=>{try{let f=$('saveFile').files[0];if(!f)return;if(f.size>100000)throw Error();let v=JSON.parse(await f.text());if(v.game!=='SkyFlow'||v.version!==2||!validSave(v.data))throw Error();if(!confirm('以備份取代目前進度？'))return;data=v.data;save();level=data.unlocked;mode=0;ai=m().a;$('mode').value=0;$('airport').value=ai;reset();fleetUI();say('存檔已恢復')}catch{say('存檔格式無效，原進度未變更')}finally{$('saveFile').value=''}};
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('offlineStatus').textContent='離線資源已快取'}).catch(()=>{$('offlineStatus').textContent='離線快取未完成'});
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#153c4c"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.json"><title>SkyFlow V2.2 Public Beta</title><style>*{box-sizing:border-box}body{margin:0;background:#153c4c;color:white;font:15px system-ui}main{max-width:1200px;margin:auto;padding:8px}header,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px}button{font:inherit;border:0;border-radius:12px;padding:10px;background:#e6f5e8;color:#174b50}canvas{width:100%;max-height:76vh;object-fit:contain;display:block;touch-action:none;border-radius:12px;background:#9bcba1}span{flex:1}@media(orientation:landscape){canvas{max-height:78vh}header,footer{padding:3px}button{padding:7px}}select{font:inherit;border:0;border-radius:9px;padding:8px;background:#e6f5e8;color:#174b50}main{padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}#full{display:none}@media(orientation:landscape){main{height:100dvh;display:flex;flex-direction:column;max-width:none}header,footer{flex:none;font-size:12px;gap:5px}canvas{flex:1;min-height:0;height:0;max-height:none;object-fit:contain}button,select{padding:5px 8px}#full{display:inline-block}#audioPanel{position:absolute;z-index:2;right:12px;top:45px}}@media(orientation:portrait){canvas{max-height:none}footer{font-size:13px}}#failure{position:fixed;inset:0;z-index:10;background:#102b39bb;display:grid;place-items:center;padding:16px}#failure[hidden]{display:none}#failure article{background:#183e50;border:1px solid #7795a3;border-radius:18px;padding:20px;width:min(390px,100%);text-align:center;box-shadow:0 12px 40px #0005}#failure h2{color:#ffd3a4;margin:8px}#failure p{line-height:1.6}#failure button{margin:4px}#success{position:fixed;inset:0;z-index:11;background:#102b39cc;display:grid;place-items:center;padding:12px}#success[hidden]{display:none}#success article{background:#183e50;border:1px solid #83d5aa;border-radius:18px;padding:16px;width:min(420px,100%);text-align:center;box-shadow:0 12px 40px #0005}#success h2{color:#a9f8b8;margin:6px}#success p{margin:8px 0}#success button{margin:4px}#nextLevel{background:#a9f8b8;font-weight:bold}header #stats{flex:none;white-space:nowrap}header{gap:5px}header b:first-child{font-size:12px}header #gateStats{font-size:12px}</style><main><header><b>✈ SkyFlow V2.2 Public Beta · <span id="airportName">松山 TSA</span></b><select id="airport"><option value="TSA">松山 TSA</option><option value="TPE">桃園 TPE</option><option value="MLE">馬爾地夫 MLE</option><option value="HND">東京羽田 HND</option><option value="HKG">香港國際 HKG</option><option value="SIN">新加坡樟宜 SIN</option></select><select id="stage" aria-label="選擇已解鎖關卡"></select><b id="levelBadge" style="white-space:nowrap;color:#a9f8b8"></b><b id="gateStats" style="white-space:nowrap;color:#a9f8b8">停機位 0/4</b><span id="stats">降落 0　離場 0</span><select id="mode" aria-label="遊戲模式"><option value="career">生涯模式</option><option value="free">自由模式</option><option value="watch">觀賞模式</option></select><button id="start">開始</button><button id="speed">1×</button><button id="sound">🔊</button><button id="settings">⚙️</button><button id="full" aria-label="全螢幕">⛶</button><b id="safety">安全 100</b></header><section id="audioPanel" hidden style="padding:10px;background:#244f60;border-radius:10px"><label>音量 <input id="volume" type="range" min="0" max="100" value="60"></label>　<label><input id="warnAudio" type="checkbox" checked>警告音</label>　<label><input id="effectAudio" type="checkbox" checked>操作音</label></section><canvas id="c" width="1031" height="562"></canvas><footer><span id="msg">從飛機畫線至綠色進場區</span><button id="clear">清除航線</button><button onclick="location.reload()">重來</button></footer></main><div id="failure" hidden role="dialog" aria-modal="true" aria-labelledby="failTitle"><article><h2 id="failTitle">任務失敗</h2><p id="failReason"></p><p id="failStats"></p><button id="retry">重新挑戰</button><button id="review">查看事故現場</button><button id="menu">返回模式選擇</button></article></div><div id="success" hidden role="dialog" aria-modal="true" aria-labelledby="successTitle"><article><h2 id="successTitle">✓ 任務成功</h2><p id="successStats"></p><p id="successQuestion"></p><button id="nextLevel">挑戰下一關</button><button id="replayLevel">重玩本關</button><button id="successMenu">返回模式選擇</button></article></div><dialog id="unlockPanel"><small>SKYFLOW · 生涯</small><h2 id="unlockTitle"></h2><p id="unlockItems"></p><button id="ackUnlock">查看通關紀錄</button></dialog><style>#unlockPanel{color:#e9fafb;background:#173c4e;border:2px solid #eac975;border-radius:16px;text-align:center;padding:24px}#unlockPanel[open]{animation:arrive .4s ease-out}#unlockPanel::backdrop{background:#112b3999}@keyframes arrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){#unlockPanel[open]{animation:none}}</style><script>
+// Candidate image-space geometry; visually estimated, pending movement validation.
+window.SkyFlowGeometry = {
+  "TPE": {
+    "image": "preview/assets/TPE.webp",
+    "status": "visual-calibrated-candidate",
+    "runways": [
+      {
+        "id": "05L/23R",
+        "start": [
+          0.075,
+          0.354
+        ],
+        "end": [
+          0.906,
+          0.218
+        ],
+        "exit": [
+          0.823,
+          0.231
+        ],
+        "entry": [
+          0.075,
+          0.354
+        ]
+      },
+      {
+        "id": "05R/23L",
+        "start": [
+          0.077,
+          0.8
+        ],
+        "end": [
+          0.955,
+          0.608
+        ],
+        "exit": [
+          0.906,
+          0.619
+        ],
+        "entry": [
+          0.077,
+          0.8
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "id": "A1",
+        "point": [
+          0.31,
+          0.459
+        ],
+        "lane": 0
+      },
+      {
+        "id": "A2",
+        "point": [
+          0.36,
+          0.449
+        ],
+        "lane": 0
+      },
+      {
+        "id": "B1",
+        "point": [
+          0.31,
+          0.558
+        ],
+        "lane": 1
+      },
+      {
+        "id": "B2",
+        "point": [
+          0.36,
+          0.548
+        ],
+        "lane": 1
+      }
+    ],
+    "taxiways": [
+      [
+        [
+          0.823,
+          0.231
+        ],
+        [
+          0.828,
+          0.287
+        ],
+        [
+          0.59,
+          0.34
+        ],
+        [
+          0.43,
+          0.37
+        ],
+        [
+          0.31,
+          0.362
+        ],
+        [
+          0.31,
+          0.459
+        ]
+      ],
+      [
+        [
+          0.823,
+          0.231
+        ],
+        [
+          0.828,
+          0.287
+        ],
+        [
+          0.59,
+          0.34
+        ],
+        [
+          0.43,
+          0.37
+        ],
+        [
+          0.36,
+          0.362
+        ],
+        [
+          0.36,
+          0.449
+        ]
+      ],
+      [
+        [
+          0.906,
+          0.619
+        ],
+        [
+          0.899,
+          0.526
+        ],
+        [
+          0.73,
+          0.574
+        ],
+        [
+          0.45,
+          0.635
+        ],
+        [
+          0.31,
+          0.65
+        ],
+        [
+          0.31,
+          0.558
+        ]
+      ],
+      [
+        [
+          0.906,
+          0.619
+        ],
+        [
+          0.899,
+          0.526
+        ],
+        [
+          0.73,
+          0.574
+        ],
+        [
+          0.45,
+          0.635
+        ],
+        [
+          0.36,
+          0.65
+        ],
+        [
+          0.36,
+          0.548
+        ]
+      ]
+    ],
+    "holds": [
+      [
+        [
+          0.1,
+          0.08
+        ],
+        [
+          0.23,
+          0.09
+        ],
+        [
+          0.18,
+          0.17
+        ]
+      ],
+      [
+        [
+          0.1,
+          0.91
+        ],
+        [
+          0.23,
+          0.92
+        ],
+        [
+          0.18,
+          0.86
+        ]
+      ]
+    ]
+  }
+};
+
+window.SkyFlowGeometry.MLE={"image":"preview/assets/MLE.webp","status":"visual-calibrated-candidate","runways":[{"id":"36/18","start":[0.25757575757575757,0.759698275862069],"entry":[0.25757575757575757,0.759698275862069],"end":[0.9212121212121213,0.23168103448275862],"exit":[0.8242424242424242,0.30926724137931033]}],"gates":[{"id":"A1","lane":0,"point":[0.2909090909090909,0.4827586206896552]},{"id":"A2","lane":0,"point":[0.3787878787878788,0.43426724137931033]},{"id":"A3","lane":0,"point":[0.4636363636363636,0.38254310344827586]}],"taxiways":[[[0.8242424242424242,0.30926724137931033],[0.7878787878787878,0.29094827586206895],[0.7272727272727273,0.2995689655172414],[0.6363636363636364,0.36314655172413796],[0.5454545454545454,0.4234913793103448],[0.31212121212121213,0.5344827586206896],[0.2909090909090909,0.4827586206896552]],[[0.8242424242424242,0.30926724137931033],[0.7878787878787878,0.29094827586206895],[0.7272727272727273,0.2995689655172414],[0.6363636363636364,0.36314655172413796],[0.5454545454545454,0.4234913793103448],[0.4,0.4859913793103448],[0.3787878787878788,0.43426724137931033]],[[0.8242424242424242,0.30926724137931033],[0.7878787878787878,0.29094827586206895],[0.7272727272727273,0.2995689655172414],[0.6363636363636364,0.36314655172413796],[0.5454545454545454,0.4234913793103448],[0.48484848484848486,0.43426724137931033],[0.4636363636363636,0.38254310344827586]]],"holds":[[[0.08,0.2],[0.23,0.18],[0.34,0.22],[0.22,0.28],[0.09,0.27]]]};
+
+window.SkyFlowGeometry.HND={"image":"preview/assets/HND.webp","status":"visual-calibrated-candidate","runways":[{"id":"16L/34R","entry":[0.10618932038834951,0.6142241379310345],"start":[0.10618932038834951,0.6142241379310345],"end":[0.3246359223300971,0.24245689655172414],"exit":[0.2973300970873786,0.28879310344827586]},{"id":"34L/16R","entry":[0.8191747572815534,0.7273706896551724],"start":[0.8191747572815534,0.7273706896551724],"end":[0.9496359223300971,0.31896551724137934],"exit":[0.9296116504854369,0.38146551724137934]}],"gates":[{"id":"A1","lane":0,"point":[0.46116504854368934,0.35237068965517243]},{"id":"A2","lane":0,"point":[0.45813106796116504,0.44719827586206895]},{"id":"A3","lane":0,"point":[0.41262135922330095,0.5280172413793104]},{"id":"B1","lane":1,"point":[0.7160194174757282,0.4676724137931034]},{"id":"B2","lane":1,"point":[0.6856796116504854,0.53125]},{"id":"B3","lane":1,"point":[0.6462378640776699,0.5959051724137931]}],"taxiways":[[[0.2973300970873786,0.28879310344827586],[0.3337378640776699,0.29094827586206895],[0.379247572815534,0.30711206896551724],[0.4217233009708738,0.3739224137931034],[0.46116504854368934,0.35237068965517243]],[[0.2973300970873786,0.28879310344827586],[0.3337378640776699,0.29094827586206895],[0.379247572815534,0.30711206896551724],[0.35194174757281554,0.4202586206896552],[0.4186893203883495,0.46875],[0.45813106796116504,0.44719827586206895]],[[0.2973300970873786,0.28879310344827586],[0.3337378640776699,0.29094827586206895],[0.379247572815534,0.30711206896551724],[0.35194174757281554,0.4202586206896552],[0.32160194174757284,0.5387931034482759],[0.3731796116504854,0.5495689655172413],[0.41262135922330095,0.5280172413793104]],[[0.9296116504854369,0.38146551724137934],[0.8798543689320388,0.36853448275862066],[0.8191747572815534,0.4418103448275862],[0.7554611650485437,0.4892241379310345],[0.7160194174757282,0.4676724137931034]],[[0.9296116504854369,0.38146551724137934],[0.8798543689320388,0.36853448275862066],[0.8191747572815534,0.4418103448275862],[0.758495145631068,0.5711206896551724],[0.725121359223301,0.552801724137931],[0.6856796116504854,0.53125]],[[0.9296116504854369,0.38146551724137934],[0.8798543689320388,0.36853448275862066],[0.8191747572815534,0.4418103448275862],[0.758495145631068,0.5711206896551724],[0.6856796116504854,0.6174568965517241],[0.6462378640776699,0.5959051724137931]]],"holds":[[[0.05,0.33],[0.14,0.23],[0.23,0.18]],[[0.83,0.87],[0.92,0.82],[0.96,0.71]]]};
+
+window.SkyFlowGeometry.HKG={"image":"preview/assets/HKG.webp","status":"visual-calibrated-candidate","runways":[{"id":"07L/25R","entry":[0.0625,0.625],"start":[0.0625,0.625],"end":[0.4065533980582524,0.20797413793103448],"exit":[0.3731796116504854,0.2478448275862069]},{"id":"07R/25L","entry":[0.7342233009708737,0.7564655172413793],"start":[0.7342233009708737,0.7564655172413793],"end":[0.9314320388349514,0.27370689655172414],"exit":[0.904126213592233,0.34051724137931033]}],"gates":[{"id":"A1","lane":0,"point":[0.47694174757281554,0.37176724137931033]},{"id":"A2","lane":0,"point":[0.4550970873786408,0.44396551724137934]},{"id":"A3","lane":0,"point":[0.3580097087378641,0.5883620689655172]},{"id":"B1","lane":1,"point":[0.6674757281553398,0.3933189655172414]},{"id":"B2","lane":1,"point":[0.5952669902912622,0.46228448275862066]},{"id":"B3","lane":1,"point":[0.6128640776699029,0.6023706896551724]}],"taxiways":[[[0.3731796116504854,0.2478448275862069],[0.40048543689320387,0.26939655172413796],[0.4186893203883495,0.3232758620689655],[0.44356796116504854,0.3933189655172414],[0.47694174757281554,0.37176724137931033]],[[0.3731796116504854,0.2478448275862069],[0.40048543689320387,0.26939655172413796],[0.4186893203883495,0.3232758620689655],[0.38531553398058255,0.4525862068965517],[0.4217233009708738,0.46551724137931033],[0.4550970873786408,0.44396551724137934]],[[0.3731796116504854,0.2478448275862069],[0.40048543689320387,0.26939655172413796],[0.4186893203883495,0.3232758620689655],[0.38531553398058255,0.4525862068965517],[0.3003640776699029,0.5711206896551724],[0.3246359223300971,0.6099137931034483],[0.3580097087378641,0.5883620689655172]],[[0.904126213592233,0.34051724137931033],[0.8555825242718447,0.3394396551724138],[0.8009708737864077,0.4040948275862069],[0.7008495145631068,0.41487068965517243],[0.6674757281553398,0.3933189655172414]],[[0.904126213592233,0.34051724137931033],[0.8555825242718447,0.3394396551724138],[0.8009708737864077,0.4040948275862069],[0.7402912621359223,0.5010775862068966],[0.6286407766990292,0.4838362068965517],[0.5952669902912622,0.46228448275862066]],[[0.904126213592233,0.34051724137931033],[0.8555825242718447,0.3394396551724138],[0.8009708737864077,0.4040948275862069],[0.7402912621359223,0.5010775862068966],[0.6856796116504854,0.603448275862069],[0.6462378640776699,0.6239224137931034],[0.6128640776699029,0.6023706896551724]]],"holds":[[[0.04,0.27],[0.14,0.2],[0.23,0.17]],[[0.8,0.9],[0.92,0.85],[0.96,0.75]]]};
+
+window.SkyFlowGeometry.SIN={"image":"preview/assets/SIN.webp","status":"visual-calibrated-candidate","runways":[{"id":"02L/20R","entry":[0.1486650485436893,0.2769396551724138],"start":[0.1486650485436893,0.2769396551724138],"end":[0.8859223300970874,0.2769396551724138],"exit":[0.8495145631067961,0.2769396551724138]},{"id":"02R/20L","entry":[0.09405339805825243,0.4084051724137931],"start":[0.09405339805825243,0.4084051724137931],"end":[0.9071601941747572,0.4084051724137931],"exit":[0.8737864077669902,0.4084051724137931]}],"gates":[{"id":"A1","lane":0,"point":[0.1486650485436893,0.5441810344827587]},{"id":"A2","lane":0,"point":[0.3246359223300971,0.540948275862069]},{"id":"A3","lane":0,"point":[0.5066747572815534,0.5387931034482759]},{"id":"B1","lane":1,"point":[0.6371359223300971,0.5387931034482759]},{"id":"B2","lane":1,"point":[0.7402912621359223,0.5441810344827587]},{"id":"B3","lane":1,"point":[0.837378640776699,0.5495689655172413]}],"taxiways":[[[0.8495145631067961,0.2769396551724138],[0.8889563106796117,0.3017241379310345],[0.9526699029126213,0.33405172413793105],[0.9739077669902912,0.3771551724137931],[0.9587378640776699,0.44719827586206895],[0.9101941747572816,0.5010775862068966],[0.1486650485436893,0.5010775862068966],[0.1486650485436893,0.5441810344827587]],[[0.8495145631067961,0.2769396551724138],[0.8889563106796117,0.3017241379310345],[0.9526699029126213,0.33405172413793105],[0.9739077669902912,0.3771551724137931],[0.9587378640776699,0.44719827586206895],[0.9101941747572816,0.5010775862068966],[0.3246359223300971,0.5010775862068966],[0.3246359223300971,0.540948275862069]],[[0.8495145631067961,0.2769396551724138],[0.8889563106796117,0.3017241379310345],[0.9526699029126213,0.33405172413793105],[0.9739077669902912,0.3771551724137931],[0.9587378640776699,0.44719827586206895],[0.9101941747572816,0.5010775862068966],[0.5066747572815534,0.5010775862068966],[0.5066747572815534,0.5387931034482759]],[[0.8737864077669902,0.4084051724137931],[0.8737864077669902,0.4418103448275862],[0.870752427184466,0.5010775862068966],[0.6371359223300971,0.5010775862068966],[0.6371359223300971,0.5387931034482759]],[[0.8737864077669902,0.4084051724137931],[0.8737864077669902,0.4418103448275862],[0.870752427184466,0.5010775862068966],[0.7402912621359223,0.5010775862068966],[0.7402912621359223,0.5441810344827587]],[[0.8737864077669902,0.4084051724137931],[0.8737864077669902,0.4418103448275862],[0.870752427184466,0.5010775862068966],[0.837378640776699,0.5010775862068966],[0.837378640776699,0.5495689655172413]]],"holds":[[[0.07,0.12],[0.25,0.12],[0.35,0.19]],[[0.04,0.48],[0.1,0.61],[0.16,0.48]]]};
+
+// Keep Changi taxi spine clear of occupied stands.
+window.SkyFlowGeometry.SIN.taxiways=window.SkyFlowGeometry.SIN.taxiways.map(r=>r.map((p,j)=>j===r.length-2||j===r.length-3?[p[0],.445]:p));
+
+</script><script>
+// Shared image-space route engine. Candidate geometry only.
+(function(root){
+function build(geometry,w,h){
+ const xy=p=>[p[0]*w,p[1]*h];
+ const runways=geometry.runways.map(r=>({id:r.id,start:xy(r.start),end:xy(r.end),entry:xy(r.entry),exit:xy(r.exit)}));
+ const gates=geometry.gates.map((g,i)=>({id:g.id,lane:g.lane,point:xy(g.point),taxi:geometry.taxiways[i].map(xy)}));
+ function routes(i){const g=gates[i],r=runways[g.lane];if(!r)throw Error('Invalid runway');const dx=r.end[0]-r.start[0],dy=r.end[1]-r.start[1],len=Math.hypot(dx,dy);if(!len)throw Error('Zero runway length');const u=[dx/len,dy/len];return {lane:g.lane,landing:[r.entry,r.exit],taxi:g.taxi.slice(),push:g.taxi.slice().reverse(),backtrack:[r.exit,r.entry],takeoff:[r.entry,r.end,[r.end[0]+u[0]*Math.max(w,h),r.end[1]+u[1]*Math.max(w,h)]]}}
+ function advance(p,route,distance){if(!Number.isFinite(distance)||distance<0)throw Error('Invalid distance');let left=distance;while(route.length){const q=route[0],dx=q[0]-p.x,dy=q[1]-p.y,d=Math.hypot(dx,dy);if(d>0)p.a=Math.atan2(dy,dx);if(d>left){p.x+=dx/d*left;p.y+=dy/d*left;return false}p.x=q[0];p.y=q[1];left-=d;route.shift()}return true}
+ return {runways,gates,routes,advance};
+}
+root.SkyFlowRoutes={build};
+})(typeof window!=='undefined'?window:globalThis);
+
+
+</script><script>
+// Routes and distances use the airport scene's design coordinates.
+(function(root) {
+  const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const key = p => p.join(',');
+  const airborne = p => ['air','approach'].includes(p.state);
+  function resources(points) {
+    const ids = points.map(p => 'node/'+key(p));
+    points.slice(1).forEach((q,i) => ids.push('edge/'+[key(points[i]),key(q)].sort().join('/')));
+    return ids;
+  }
+  // Include physical crossings even when intersecting paths have no shared waypoint.
+  function nearSegments(a,b,c,d) {
+    const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+    if(cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0)return true;
+    function near(p,start,end){
+      const dx=end[0]-start[0],dy=end[1]-start[1];
+      const u=Math.max(0,Math.min(1,((p[0]-start[0])*dx+(p[1]-start[1])*dy)/(dx*dx+dy*dy||1)));
+      return distance(p,[start[0]+dx*u,start[1]+dy*u])<32;
+    }
+    return near(a,c,d)||near(b,c,d)||near(c,a,b)||near(d,a,b);
+  }
+  function taxiBlocks(gates){
+    const paths=gates.map(g=>resources(g.taxi));
+    for(let i=0;i<gates.length;i++)for(let j=i+1;j<gates.length;j++){
+      const a=gates[i].taxi,b=gates[j].taxi;
+      for(let m=1;m<a.length;m++)for(let n=1;n<b.length;n++){
+        if(!nearSegments(a[m-1],a[m],b[n-1],b[n]))continue;
+        const id='junction/'+i+'/'+m+'/'+j+'/'+n;
+        paths[i].push(id);paths[j].push(id);
+      }
+    }
+    return paths;
+  }
+  function create(e, options={}) {
+    const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
+      owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
+      departedTypes:new Set(), departedLanes:new Set(), maxTraffic:0, overlap:false, parallel:false, maxDepartureWait:0};
+    const blocks = new Map(), due=e.runways.map(()=>0);
+    const paths=taxiBlocks(e.gates);
+    let serial=0;
+    function reserve(p,gate) {
+      const ids=paths[gate];
+      if(ids.some(id=>blocks.has(id)&&blocks.get(id)!==p.id)) return false;
+      ids.forEach(id=>blocks.set(id,p.id));
+      return true;
+    }
+    function release(p) {
+      for(const [id,owner] of blocks) if(owner===p.id) blocks.delete(id);
+    }
+    function move(p,state,route) {p.state=state;p.route=route.slice()}
+    function releaseRunway(p) {
+      sim.owners[p.lane]=null;
+      sim.clear[p.lane]=sim.time+(p.spec[6]>=15?5:3);
+    }
+    function spawn(lane) {
+      const id=++serial;
+      const spec=options.fleet[(id-1)%options.fleet.length];
+      const ring=options.holds[lane], p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
+        x:ring[0][0],y:ring[0][1],a:0,route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
+        ring,custom:[],service:0};
+      sim.planes.push(p);
+      due[lane]=sim.time+options.interval;
+    }
+    function dispatch(lane,held) {
+      if(sim.owners[lane]!==null||sim.time<sim.clear[lane]) return;
+      if(options.sharedRunwayTaxi&&sim.planes.some(p=>['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)))return;
+      const queue=sim.planes.filter(p=>p!==held&&p.lane===lane&&p.request!==null&&['air','ready'].includes(p.state))
+        .sort((a,b)=>a.request-b.request||a.id-b.id);
+      for(const p of queue) {
+        if(p.state==='ready') {
+          if(!reserve(p,p.i)) continue;
+          sim.maxDepartureWait=Math.max(sim.maxDepartureWait,sim.time-p.request);
+          move(p,'push',p.r.push);
+        } else {
+          const gate=e.gates.findIndex((g,i)=>g.lane===lane&&sim.stands[i]===null&&reserve(p,i));
+          if(gate<0) continue;
+          p.i=gate;p.r=e.routes(gate);sim.stands[gate]=p.id;
+          sim.overlap ||= sim.planes.some(q=>q.lane===lane&&q.state==='service');
+          move(p,'approach',[...(p.manualPending?p.route:p.custom),p.r.landing[0]]);p.manualPending=false;
+        }
+        p.request=null;sim.owners[lane]=p.id;return;
+      }
+    }
+    sim.assign=(p,lane,points=[])=>{
+      if(p.state!=='air'||!e.runways[lane]) return false;
+      p.lane=lane;p.custom=points.slice();p.request=sim.time;
+      // Follow the drawn approach while queued, stopping short of the runway.
+      if(points.length){const entry=e.runways[lane].entry;const safe=points.filter(q=>distance(q,entry)>95);p.route=safe.slice();p.custom=p.route.slice();p.manualPending=true;}
+      return true;
+    };
+    function update(p,dt) {
+      const r=e.runways[p.lane];
+      if(p.state==='ready') return;
+      if(p.state==='service') {
+        p.service-=dt;
+        if(p.service<=0){p.state='ready';p.readyAt=sim.time;p.request=sim.time}
+        return;
+      }
+      const speed={air:p.spec[5],approach:p.spec[5],landing:65,taxi:34,push:32,backtrack:45,takeoff:110};
+      let v=speed[p.state];
+      if(p.state==='landing'||p.state==='takeoff'){
+        const total=distance(r.entry,r.exit)||1;
+        const progress=Math.max(0,Math.min(1,distance([p.x,p.y],r.entry)/total));
+        v=p.state==='landing'?85-40*progress:55+85*progress;
+      }
+      const finished=e.advance(p,p.route,v*dt);
+      if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
+      if(!finished)return;
+      switch(p.state){
+        case 'air':p.showManualRoute=false;p.route=p.ring.slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
+        case 'approach':move(p,'landing',p.r.landing);break;
+        case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
+        case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
+        case 'push':release(p);sim.stands[p.i]=null;move(p,'backtrack',p.r.backtrack);break;
+        case 'backtrack':move(p,'takeoff',p.r.takeoff);break;
+        case 'takeoff':releaseRunway(p);p.state='gone';sim.departures++;sim.departedTypes.add(p.type);sim.departedLanes.add(p.lane);break;
+      }
+    }
+    sim.step=(dt,held=null)=>{
+      if(sim.collision)return;
+      sim.time+=dt;
+      e.runways.forEach((_,lane)=>{
+        if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.origin===lane)&&sim.planes.length<options.cap)spawn(lane);
+        dispatch(lane,held);
+      });
+      sim.parallel ||= sim.owners.filter(x=>x!==null).length>1;
+      sim.planes.forEach(p=>{if(p!==held)update(p,dt)});
+      sim.planes=sim.planes.filter(p=>p.state!=='gone');
+      sim.maxTraffic=Math.max(sim.maxTraffic,sim.planes.length);
+      sim.warning=false;
+      for(let i=0;i<sim.planes.length;i++) for(const q of sim.planes.slice(i+1)){
+        const p=sim.planes[i];if(airborne(p)!==airborne(q))continue;
+        const d=distance([p.x,p.y],[q.x,q.y]);
+        if(airborne(p)&&d<65)sim.warning=true;
+        if(d<30){sim.collision={first:p.id,second:q.id,x:(p.x+q.x)/2,y:(p.y+q.y)/2};return}
+      }
+    };
+    return sim;
+  }
+  root.SkyFlowTraffic={create};
+})(typeof window==='undefined'?globalThis:window);
+
+</script><script>
+// Simplified design-space layouts for preview use only (1031 × 562).
+(function(root){
+  const fleet=[['ATR72',.78,.94,2,1,36,8],['A320',1,1,2,0,46,10],['B737',1.08,.94,2,0,49,10],['A321neo',1.22,1,2,0,47,11],['A330',1.35,1.22,2,0,44,14],['B777',1.48,1.25,2,0,45,15],['E190',.91,.83,2,0,48,9],['B787',1.36,1.3,2,0,46,14],['A350',1.45,1.34,2,0,46,14],['B747-8',1.62,1.42,4,0,43,18],['B777F',1.48,1.25,2,0,44,16],['A380',1.7,1.55,4,0,42,20]];
+  const layouts={
+    TSA:{name:'台北松山',level:1,allowed:['ATR72','A320','B737','A321neo','E190'],lanes:[[72,297,930,297,395,[355,520,680,845]]],interval:45},
+    MLE:{name:'馬爾地夫維拉納',level:6,allowed:['ATR72','A320','B737','E190','A321neo','A330','B777'],lanes:[[85,290,933,260,393,[325,495,677]]],interval:41,color:'#8accca'},
+    TPE:{name:'桃園國際',level:11,interval:34,color:'#a7c2a1'},
+    HND:{name:'東京羽田',level:21,lanes:[[75,150,925,120,230,[305,465,630]],[930,395,75,425,320,[355,540,740]]],interval:31,color:'#b9c7ce'},
+    HKG:{name:'香港國際',level:31,lanes:[[900,130,85,155,226,[340,530,720]],[84,424,937,415,324,[285,475,665]]],interval:29,color:'#9cc6cd'},
+    SIN:{name:'新加坡樟宜',level:41,lanes:[[65,143,960,178,245,[350,505,685]],[76,445,910,406,329,[285,465,650]]],interval:27,color:'#a0c7ab'}
+  };
+  const milestones=[[1,'ATR72','A320','B737'],[6,'E190','A321neo'],[11,'A330','B777'],[21,'B787','A350'],[31,'B777F'],[41,'B747-8'],[46,'A380']];
+  const all=milestones.flatMap(row=>row.slice(1));
+  function geometry(id){
+    if(root.SkyFlowGeometry[id])return root.SkyFlowGeometry[id];
+    const g={runways:[],gates:[],taxiways:[],holds:[]},norm=(x,y)=>[x/1031,y/562];
+    layouts[id].lanes.forEach(([x,y,end,ey,gy,stands],lane)=>{
+      const exit=end+(x-end)*.09, exitY=ey+(y-ey)*.09, spine=(gy+exitY)/2;
+      g.runways.push({id:'R'+(lane+1),entry:norm(x,y),start:norm(x,y),end:norm(end,ey),exit:norm(exit,exitY)});
+      for(const gx of stands){
+        const point=norm(gx,gy);
+        g.gates.push({id:String.fromCharCode(65+lane)+(g.gates.filter(q=>q.lane===lane).length+1),lane,point});
+        g.taxiways.push([norm(exit,exitY),norm(exit,spine),norm(gx,spine),point]);
+      }
+      const hy=lane?506:56,dir=x<500?1:-1;
+      g.holds.push([norm(x,hy),norm(x+dir*155,hy+12),norm(x+dir*90,hy+40)]);
+    });
+    return g;
+  }
+  function airportAt(level){return Object.keys(layouts).filter(k=>layouts[k].level<=level).pop()}
+  function types(id,level){return milestones.filter(row=>row[0]<=level).flatMap(row=>row.slice(1)).filter(t=>(layouts[id].allowed||all).includes(t))}
+  function mission(level){
+    const airport=airportAt(level),stage=level-layouts[airport].level;
+    const featured={MLE:'E190',TPE:'A330',HND:'B787',HKG:'B777F',SIN:level>=46?'A380':'B747-8'};
+    return {airport,featured:stage%4===0?featured[airport]:null,goal:level<=5?level+1:2+Math.min(4,Math.floor(stage/2)),special:level>5&&stage%3===2?'types':level>10&&stage%3===1?'lanes':'departures'};
+  }
+  root.SkyFlowBeta={layouts,geometry,airportAt,types,mission,milestones,fleet};
+})(typeof window==='undefined'?globalThis:window);
+
+</script><script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),W=c.width,H=c.height,E=[72,297],G=[355,520,680,845],img=new Image();/* Songshan art loaded on demand by beta deck */;let P=[],sel,drag,trace=[],snap=false,run=false,t=0,next=0,n=0,arr=0,dep=0,owner=null,clear=0,gates=[null,null,null,null],speed=1,last=0;const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s;
+let mode="career",level=1,completed=false,goal=2;const progressKey='skyflowPreviewLevel';function readProgress(){let values=[1];try{values.push(Number(localStorage.getItem(progressKey))||1)}catch(e){}try{values.push(Number(sessionStorage.getItem(progressKey))||1)}catch(e){}try{let m=document.cookie.match(new RegExp('(?:^|; )'+progressKey+'=(\\d+)'));if(m)values.push(Number(m[1]))}catch(e){}return Math.max(1,Math.min(50,Math.max(...values)))}function saveProgress(v){v=Math.max(readProgress(),Math.min(50,v));try{localStorage.setItem(progressKey,String(v))}catch(e){}try{sessionStorage.setItem(progressKey,String(v))}catch(e){}try{document.cookie=progressKey+'='+v+'; max-age=31536000; path=/skyflow/; SameSite=Lax'}catch(e){}return v}level=readProgress();try{let replay=Number(sessionStorage.getItem(progressKey+'Replay'));if(replay>=1&&replay<=level)level=replay;sessionStorage.removeItem(progressKey+'Replay')}catch(e){}saveProgress(readProgress());goal=level+1;let safety=100,muted=false,volume=.6,warningAudio=true,effectAudio=true,ac=null,alerts=new Map(),ended=false;
+function updateLevelBadge(){$('levelBadge').textContent=mode==='career'?'第 '+level+' 關｜目標 '+goal+' 架':mode==='watch'?'觀賞模式':'自由模式'}function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{})}catch(e){}}
+function tone(kind){if(muted||!ac||ac.state!=='running'||volume===0)return;let warning=['warn','danger','hit','fuel'].includes(kind);if(warning?!warningAudio:!effectAudio)return;let notes={new:[520],snap:[660,880],warn:[440,440],danger:[740,520,740],hit:[180,120],fuel:[330,260],land:[523,659],ready:[660],dep:[523,659,784]}[kind]||[440];notes.forEach((f,i)=>{let o=ac.createOscillator(),v=ac.createGain(),at=ac.currentTime+i*.15;o.type='sine';o.frequency.value=f;v.gain.setValueAtTime(.0001,at);v.gain.exponentialRampToValueAtTime(Math.max(.0002,.12*volume),at+.015);v.gain.exponentialRampToValueAtTime(.0001,at+.13);o.connect(v);v.connect(ac.destination);o.start(at);o.stop(at+.14)})}
+let crash=null,crashStart=0;
+function fail(reason){ended=true;run=false;drag=null;trace=[];snap=false;$('start').textContent='任務失敗';$('failReason').textContent=reason;$('failStats').textContent='成功降落 '+arr+' 架｜成功離場 '+dep+' 架｜安全值 '+safety;$('failure').hidden=false}
+function collide(p,q){if(ended||crash)return;crash={x:(p.x+q.x)/2,y:(p.y+q.y)/2,reason:p.name+' 與 '+q.name+' 發生碰撞'};crashStart=performance.now();safety=Math.max(0,safety-20);$('safety').textContent='安全 '+safety;run=false;ended=true;drag=null;trace=[];snap=false;tone('hit');say(crash.reason);$('start').textContent='事故發生'}
+function crashDraw(now){if(!crash)return;let f=Math.min(1,(now-crashStart)/1500),x=crash.x,y=crash.y;for(let i=0;i<18;i++){let a=i*2.399,r=12+f*(25+i*2);oval(x+Math.cos(a)*r,y+Math.sin(a)*r,5+f*8,5+f*8,'rgba(75,83,88,'+(1-f*.65)+')')}oval(x,y,24*(1-f)+5,24*(1-f)+5,'rgba(255,160,65,'+(1-f)+')');if(f>=1&&!crash.shown){crash.shown=true;fail(crash.reason)}}
+function penalty(n,msg){safety=Math.max(0,safety-n);$('safety').textContent='安全 '+safety;say(msg);tone('hit');if(!safety){fail('安全值耗盡')}}
+function height(p){return p.state==='air'?1:p.state==='landing'?Math.max(0,1-(p.x-72)/330):p.state==='takeoff'?Math.max(0,Math.min(1,(p.x-550)/350)):0}
+function conflicts(dt){for(let p of P){p.warning=0;if(p.state==='air'){p.fuel-=dt;if(p.fuel<45&&t-(p.fuelAlert||-100)>12){p.fuelAlert=t;tone('fuel');say(p.name+' 燃油不足，請優先降落')}if(p.fuel<=0){p.state='gone';penalty(15,p.name+' 燃油耗盡，已退出空域')}}}for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){let p=P[i],q=P[j];if(p.state==='gone'||q.state==='gone'||Math.abs(height(p)-height(q))>.45)continue;let d=Math.hypot(p.x-q.x,p.y-q.y),key=p.id+':'+q.id,old=alerts.get(key)||0,level=d<30?3:d<65?2:d<105?1:0;p.warning=Math.max(p.warning,level);q.warning=Math.max(q.warning,level);if(level>old){if(level===3){p.state=q.state='gone';for(let a of [p,q]){if(owner===a.id){owner=null;clear=t+3}if(gates[a.gate]===a.id)gates[a.gate]=null}collide(p,q);return}else{tone(level===2?'danger':'warn');say(p.name+' / '+q.name+' 距離過近，請調整航線')}}if(level)alerts.set(key,level);else if(d>125)alerts.delete(key)}P=P.filter(p=>p.state!=='gone');if(sel&&!P.includes(sel))sel=null;if(drag&&!P.includes(drag)){drag=null;trace=[];snap=false}}
+function line(a,col,w){if(!a.length)return;g.beginPath();a.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.strokeStyle=col;g.lineWidth=w;g.lineJoin=g.lineCap='round';g.stroke()}
+function oval(x,y,a,b,col){g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fillStyle=col;g.fill()}
+function rr(x,y,w,h,r,col){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=col;g.fill()}
+const fleet=SkyFlowBeta.fleet;
+function trafficInterval(){return mode==='career'?[40,55,52,48,45][level-1]||45:23}function trafficCap(){return mode==='career'?[1,2,2,3,3][level-1]||3:7}function airTrafficAllowed(){return mode!=='career'||P.filter(p=>p.state==='air').length<([1,1,1,2,2][level-1]||2)}function spawn(){let id=++n,f=fleet[(id-1)%(mode==='career'?3:12)];P.push({id,x:id%2?60:970,y:id%2?85:135,a:id%2?0:Math.PI,v:f[5],spec:f,route:[],state:'air',type:f[0],name:'SF'+(150+id),land:false,fuel:240,warning:0});tone('new')}
+function smooth(points){if(points.length<3)return points;let out=[points[0]];for(let i=1;i<points.length-1;i++){let a=points[i-1],b=points[i],c=points[i+1],d=Math.min(18,Math.hypot(b[0]-a[0],b[1]-a[1])*.4,Math.hypot(c[0]-b[0],c[1]-b[1])*.4);let u=Math.hypot(b[0]-a[0],b[1]-a[1])||1,v=Math.hypot(c[0]-b[0],c[1]-b[1])||1;let l=[b[0]+(a[0]-b[0])*d/u,b[1]+(a[1]-b[1])*d/u],r=[b[0]+(c[0]-b[0])*d/v,b[1]+(c[1]-b[1])*d/v];for(let j=0;j<=4;j++){let t=j/4;out.push([(1-t)**2*l[0]+2*t*(1-t)*b[0]+t*t*r[0],(1-t)**2*l[1]+2*t*(1-t)*b[1]+t*t*r[1]])}}out.push(points.at(-1));return out}
+function route(p,a,state){p.route=smooth([[p.x,p.y],...a]).slice(1);p.state=state}
+let sinScene=null,hkgScene=null,hndScene=null,mleScene=null,tpeScene=null,airport='TSA',lanes=[{y:297,owner:null,clear:0},{y:475,owner:null,clear:0}];function lane(p){return lanes[p.lane||0]}function entry(p){return [72,(airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')?lane(p).y:297]}function groundBusy(p){return P.some(q=>q!==p&&['taxi','push'].includes(q.state))}function departureDue(){return P.some(q=>q.state==='ready'&&t-(q.readyAt??t)>=30)}function inbound(){return P.some(q=>q.state==='air'&&q.land&&Math.hypot(q.x-E[0],q.y-E[1])<180)}function wake(p){return p.spec[1]>=1.6?5:p.spec[1]>=1.3?4:2}function step(dt){if(betaTraffic){stepBeta(dt);return}t+=dt;if(mode==='watch'){for(let p of P){if(p.state==='air'&&!p.land&&p!==drag){p.land=true;p.lane=(airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')?p.id%2:0;route(p,[[45,210],entry(p)],'air');break}}}if(t>=next&&P.length<trafficCap()&&airTrafficAllowed()&&(mode!=='career'||dep+P.length<goal)){spawn();next=t+trafficInterval()}for(let p of P){if(p===drag)continue;if(p.route.length){let budget=p.v*dt;while(budget>0&&p.route.length){let q=p.route[0],dx=q[0]-p.x,dy=q[1]-p.y,d=Math.hypot(dx,dy);if(d>0.01){let a=Math.atan2(dy,dx);p.a+=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a))*Math.min(1,dt*9)}if(d<=budget){p.x=q[0];p.y=q[1];p.route.shift();budget-=d}else{p.x+=dx/d*budget;p.y+=dy/d*budget;budget=0}}if(p.state==='landing')p.v=Math.max(35,p.v-dt*4);if(p.state==='taxi'&&(airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')&&lane(p).owner===p.id&&Math.abs(p.y-lane(p).y)>=42){lane(p).owner=null;lane(p).clear=t+wake(p)}if(p.state==='taxi'&&(airport!=='TPE'&&airport!=='HND'&&airport!=='HKG'&&airport!=='SIN')&&owner===p.id&&p.y>=340){owner=null;clear=t+wake(p)}if(p.state==='takeoff')p.v=Math.min(150,p.v+dt*8);continue}if(p.state==='air'){if(p.land&&(airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')){let l=lane(p),k=gates.findIndex((v,i)=>v===null&&Math.floor(i/2)===(p.lane||0));if(l.owner===null&&t>=l.clear&&k>=0){l.owner=p.id;gates[k]=p.id;p.gate=k;p.land=false;p.v=65+p.spec[5]*.35;route(p,[[130,l.y],[905,l.y]],'landing')}else{p.v=p.spec[5];route(p,[[35,l.y-45],[35,l.y-90],[145,l.y-90],entry(p)],'air')}}else if(p.land){let k=gates.indexOf(null);if(owner===null&&t>=clear&&k>=0&&!departureDue()){owner=p.id;gates[k]=p.id;p.gate=k;p.land=false;p.v=65+p.spec[5]*.35;route(p,[[130,297],[905,297]],'landing')}else {p.v=p.spec[5];let h=75+(p.id%4)*35;route(p,[[35,250],[35,h],[140+(p.id%3)*65,h],[140,250],E],'air')}}else{let a=p.a;let cx=515,cy=155,rx=390,ry=100,dx=(p.x-cx)/rx,dy=(p.y-cy)/ry,theta=Math.atan2(dy,dx),ahead=theta+.35;a=Math.atan2(cy+ry*Math.sin(ahead)-p.y,cx+rx*Math.cos(ahead)-p.x);p.a+=Math.max(-dt,Math.min(dt,Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a))));p.x+=Math.cos(p.a)*p.v*dt;p.y+=Math.sin(p.a)*p.v*dt}}else if((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')&&p.state==='landing'){arr++;tone('land');p.v=34;let y=lane(p).y,d=p.lane? -1:1;route(p,[[930,y],[930,y+d*48],[G[p.gate],y+d*48],[G[p.gate],y+d*72]],'taxi')}else if((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')&&p.state==='taxi'){let l=lane(p);if(l.owner===p.id){l.owner=null;l.clear=t+wake(p)}p.state='service';p.service=p.spec[6]}else if((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')&&p.state==='ready'){let l=lane(p),d=p.lane?-1:1;if(l.owner===null&&t>=l.clear&&!groundBusy(p)){l.owner=p.id;p.v=32;route(p,[[G[p.gate],l.y+d*48],[150,l.y+d*48],[150,l.y]],'push')}}else if((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')&&p.state==='push'){gates[p.gate]=null;p.v=32;route(p,[[905,lane(p).y],[1100,lane(p).y]],'takeoff')}else if((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')&&p.state==='takeoff'){let l=lane(p);l.owner=null;l.clear=t+wake(p);p.state='gone';dep++;tone('dep')}else if(p.state==='landing'){arr++;tone('land');p.v=34;route(p,[[930,297],[930,355],[G[p.gate],355],[G[p.gate],395]],'taxi')}else if(p.state==='taxi'){if(owner===p.id){owner=null;clear=t+wake(p)}p.state='service';p.service=p.spec[6]}else if(p.state==='service'){p.service-=dt;if(p.service<=0){p.state='ready';p.readyAt=t;tone('ready')}}else if(p.state==='ready'&&owner===null&&t>=clear&&!groundBusy(p)&&(!inbound()||departureDue())){owner=p.id;p.v=32;route(p,[[G[p.gate],355],[150,355],[150,297]],'push')}else if(p.state==='push'){gates[p.gate]=null;p.v=32;route(p,[[905,297],[1100,297]],'takeoff')}else if(p.state==='takeoff'){if(owner===p.id){owner=null;clear=t+wake(p)}p.state='gone';dep++;tone('dep')}}if(mode!=='watch')conflicts(dt);P=P.filter(p=>p.state!=='gone');$('stats').textContent=`降落 ${arr}　離場 ${dep}`;$('gateStats').textContent='停機位 '+gates.filter(v=>v!==null).length+'/'+gates.length;checkMission()}
+function plane(p,spriteOnly=false){let altitude=p.state==='air'?1:p.state==='landing'?Math.max(0,1-(p.x-72)/330):p.state==='takeoff'?Math.max(0,Math.min(1,(p.x-550)/350)):0;let s=p.spec[1];g.save();g.translate(p.x+5+altitude*15,p.y+8+altitude*24);g.rotate(p.a);oval(0,0,30*s,12*s,`rgba(25,62,76,${.40-altitude*.22})`);g.restore();g.save();g.translate(p.x,p.y);g.rotate(p.a);g.scale(s,p.spec[2]);const shapes={ATR72:[8,5,29,2,4,6,15,0],A320:[8,12,29,19,5,5,16,1],B737:[7,10,28,23,4,5,17,2],A321neo:[7,12,27,20,5,5,16,1],A330:[9,13,31,24,6,6,17,1],B777:[9,14,30,25,7,7,17,2],E190:[6,11,27,18,4,4,16,1],B787:[8,15,32,29,7,6,17,3],A350:[8,16,33,27,6,6,18,3],'B747-8':[9,13,32,26,5,6,16,2],B777F:[9,14,30,25,7,7,17,2],A380:[12,14,34,24,6,6,17,1]};let [body,root,wing,sweep,eng,tail,nac,tip]=shapes[p.type],col=p.spec[5]<=43?'#2789df':p.spec[5]<=46?'#e8b82f':'#ed652e',prop=p.type==='ATR72';function poly(points,fill){g.beginPath();points.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle='#648592';g.lineWidth=.65;g.stroke()}let wg=g.createLinearGradient(0,-wing,0,wing);wg.addColorStop(0,'#f9ffff');wg.addColorStop(.5,'#e0edf1');wg.addColorStop(1,'#91aeb9');for(let side of [-1,1]){g.beginPath();g.moveTo(root,side*body*.65);g.quadraticCurveTo(root-3,side*wing*.55,-sweep,side*wing);g.lineTo(-sweep-4,side*(wing-tip));g.quadraticCurveTo(-12,side*wing*.45,-8,side*body);g.closePath();g.fillStyle=wg;g.fill();g.strokeStyle='#7895a4';g.lineWidth=.7;g.stroke();line([[-sweep-2,side*(wing-3)],[-sweep,side*wing]],col,5);poly([[-20,side*3],[-32,side*(tail+9)],[-36,side*(tail+7)],[-28,side*3]],wg)}for(let y of (p.spec[3]===4?[-25,-13,13,25]:[-nac,nac])){let ex=prop?0:-5-Math.abs(y)*.13;rr(ex-4,y-eng,19,eng*2,eng,'#7697a5');rr(ex-3,y-eng,15,eng*1.5,eng,'#f4f9f9');oval(ex+13,y,2.7,eng*.75,'#385b6b');if(prop){oval(ex+15,y,2,11,'#294e6166');g.save();g.translate(ex+15,y);g.rotate(t*24);line([[0,-10],[0,10]],'#294e61',2);g.restore()}}let grad=g.createLinearGradient(0,-body,0,body);grad.addColorStop(0,'#fff');grad.addColorStop(.22,'#ffffff');grad.addColorStop(.48,col);grad.addColorStop(1,col);g.beginPath();g.moveTo(-35,0);g.quadraticCurveTo(-24,-body,-12,-body);g.lineTo(19,-body);g.quadraticCurveTo(34,-body*.8,35,0);g.quadraticCurveTo(34,body*.8,19,body);g.lineTo(-12,body);g.quadraticCurveTo(-24,body,-35,0);g.fillStyle=grad;g.fill();g.strokeStyle='#7895a4';g.stroke();poly([[-32,0],[-25,-3],[-12,0],[-25,3]],col);if(p.type==='B747-8'){rr(5,-7,25,14,7,'#b7d0dc');rr(7,-6,22,10,5,'#f9ffff')}if(p.type==='A380'){line([[-20,body*.65],[21,body*.65]],'#597d91',2);line([[-20,-body*.65],[21,-body*.65]],'#597d91',2)}if(p.type==='B777F'){rr(-17,-body*.65,24,body*1.3,2,'#b4cbd6');line([[-14,-5],[-14,5]],'#607f90',1)}else for(let i=0;i<10;i++)rr(-16+i*3.4,-body*.58,1.8,2,1,'#668b9e');rr(23,-body*.62,5,body*1.24,2,'#315e78');line([[25,-body*.5],[25,body*.5]],'#b6d9e5',1);oval(-sweep,-wing,1.8,1.8,'#d84b50');oval(-sweep,wing,1.8,1.8,'#42d18c');g.restore();if(spriteOnly)return;if(p.state==='service'){let f=Math.min(1,Math.max(0,1-p.service/p.spec[6]));let vx=p.x+28+Math.sin(f*Math.PI)*14,vy=p.y+17;rr(vx,vy,15,8,2,'#f4d47c');rr(vx+2,vy+1,5,5,1,'#e6f6ff');oval(vx+3,vy+8,2,2,'#344653');oval(vx+12,vy+8,2,2,'#344653');rr(p.x-22,p.y+30,44,5,2,'#ffffffaa');rr(p.x-22,p.y+30,44*f,5,2,'#35c98a')}rr(p.x-49,p.y-48,98,22,6,'#fffffff0');rr(p.x-48,p.y-46,5,18,2,col);g.fillStyle='#163e52';g.font='bold 12px system-ui';g.textAlign='center';g.fillText(p.name+' '+p.type,p.x,p.y-33);if(p.state!=='air'){let status=p.state==='service'?'地勤 '+Math.ceil(p.service)+'秒':p.state==='ready'?'待起飛 '+Math.floor(t-(p.readyAt??t))+'秒':({landing:'降落中',taxi:'滑行至登機門',push:'滑行至跑道',takeoff:'起飛中'}[p.state]||'');if(status){rr(p.x-53,p.y+37,106,19,5,'#163e52ee');g.fillStyle=p.state==='ready'?'#ffe188':'#ffffff';g.fillText(status,p.x,p.y+51)}}}
+function draw(){if(betaScene){drawBeta();return}if((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')){if(!(airport==='SIN'?sinScene:airport==='HKG'?hkgScene:airport==='HND'?hndScene:tpeScene)){let scene=document.createElement('canvas');scene.width=W;scene.height=H;if(airport==='SIN')sinScene=scene;else if(airport==='HKG')hkgScene=scene;else if(airport==='HND')hndScene=scene;else tpeScene=scene;let b=scene.getContext('2d'),seed=73;function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}function rect(x,y,w,h,c){b.fillStyle=c;b.fillRect(x,y,w,h)}function path(a,c,w){b.beginPath();a.forEach((p,i)=>i?b.lineTo(...p):b.moveTo(...p));b.strokeStyle=c;b.lineWidth=w;b.lineJoin='round';b.stroke()}let sky=b.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#91c9cf');sky.addColorStop(.4,'#c5d9a6');sky.addColorStop(1,'#9dbd83');rect(0,0,W,H,sky);if(airport==='SIN'){rect(0,0,W,H,'#a7cba0');rect(0,0,W,85,'#9ed1d7');for(let k=0;k<44;k++){let x=k*25,h=12+rand()*60;rect(x,100-h,19,h,'#a6bdc2');rect(x+2,102-h,14,h-4,'#d4e2df')}for(let k=0;k<180;k++){let x=rand()*W,y=110+rand()*135;if(x>370&&x<660&&y>115)continue;b.beginPath();b.arc(x+3,y+4,7+rand()*9,0,Math.PI*2);b.fillStyle='#6d9a7466';b.fill();b.beginPath();b.arc(x,y,6+rand()*8,0,Math.PI*2);b.fillStyle=['#619c73','#80b584','#94c38a'][k%3];b.fill()}let cx=515,cy=180;function ring(rx,ry,c){b.beginPath();b.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);b.fillStyle=c;b.fill()}ring(132,65,'#729b9988');ring(124,60,'#c9e5e5');ring(112,51,'#87b9c1');for(let k=0;k<24;k++){let a=k*Math.PI/12;path([[cx+Math.cos(a)*25,cy+Math.sin(a)*12],[cx+Math.cos(a)*119,cy+Math.sin(a)*56]],'#e0f2ee',1.4)}ring(47,28,'#5c9e76');ring(27,17,'#b9e8ed');ring(12,9,'#428fb0');for(let k=0;k<5;k++)path([[cx-8+k*4,cy-12],[cx-8+k*4,cy+10]],'#e4fbff',1);for(let x=30;x<W;x+=35){rect(x,525,25,13,'#83b17d');rect(x+5,530,15,8,'#c6d7a0')}}else if(airport==='HKG'){rect(0,0,W,H,'#79b9c4');for(let k=0;k<5;k++){b.beginPath();b.moveTo(0,230);for(let x=0;x<=W+30;x+=30)b.lineTo(x,75+k*25+Math.sin(x*.009+k*.7)*38+Math.cos(x*.021+k)*16);b.lineTo(W,245);b.lineTo(0,245);b.fillStyle=['#8eada8','#7da99c','#709f8c','#83b394','#9fc5a1'][k];b.fill()}for(let k=0;k<36;k++){let x=rand()*W,h=10+rand()*28;rect(x,235-h,12,h,'#d6ded5');rect(x+2,237-h,8,h-3,'#b3c9c6')}rect(15,252,W-30,255,'#b4c8ae');rect(15,252,W-30,5,'#e2e3d4');rect(15,502,W-30,5,'#e2e3d4');path([[0,545],[180,530],[350,520],[W,520]],'#d9e4df',9);for(let x of [100,260,440,620,800,980]){path([[x,526],[x,501],[x+30,524]],'#e6ede5',2)}for(let k=0;k<12;k++){let x=rand()*W,y=555+rand()*35;rect(x,y,18,4,'#e8eee1');rect(x+4,y-2,7,2,'#bd8d70')}}else if(airport==='HND'){rect(0,0,W,250,'#79b8cb');rect(0,510,W,H-510,'#6eafc4');for(let k=0;k<32;k++){let x=k*34,h=22+rand()*85;rect(x,145-h,27,h,'#8daab8');rect(x+3,148-h,21,h-5,'#a9c2cc');for(let y=151-h;y<140;y+=8)rect(x+6,y,14,2,'#d9e7e8')}rect(680,40,5,105,'#df7769');path([[665,145],[682,42],[699,145]],'#df7769',3);path([[0,196],[W,196]],'#dce4e1',7);for(let x=35;x<W;x+=90){path([[x,196],[x,171],[x+40,196]],'#e5ece8',2)}rect(12,255,W-24,250,'#aebfa8');for(let x=20;x<W;x+=30){rect(x,248,20,3,'#e3e6d9');rect(x,505,20,3,'#e3e6d9')}}else{for(let k=0;k<7;k++){b.beginPath();b.moveTo(0,145+k*12);for(let x=0;x<=W+40;x+=40)b.lineTo(x,105+k*13+Math.sin(x*.009+k)*24+Math.sin(x*.023+k)*9);b.lineTo(W,240);b.lineTo(0,240);b.fillStyle=['#91b8b5','#8db5a8','#8db6a0','#9ac0a1','#a4c7a0','#b0cca1','#b9d0a3'][k];b.fill()}for(let k=0;k<85;k++){let x=rand()*W,y=175+rand()*66,w=12+rand()*25,h=8+rand()*20;rect(x+4,y+4,w,h,'#729b8d55');rect(x,y,w,h,['#e6e5d1','#d5e4df','#c2d3d7','#ead8bc'][k%4]);rect(x,y,w,3,'#f5f2df')}for(let k=0;k<95;k++){let x=rand()*W,y=510+rand()*52;rect(x,y,15+rand()*35,5+rand()*12,['#88ac75','#b9ce86','#d0d39a'][k%3])}}for(let l of lanes){let y=l.y,d=y===297?1:-1;rect(24,y-26,982,52,'#d5d9cb');rect(35,y-19,960,38,'#65747c');rect(35,y-17,960,2,'#b9c6c6');rect(35,y+15,960,2,'#b9c6c6');for(let x=85;x<970;x+=42)rect(x,y-1,22,2,'#f4f3df');for(let x of [48,968])for(let k=-12;k<=12;k+=6)rect(x,y+k,15,3,'#fff9e8');path([[150,y],[150,y+d*48],[930,y+d*48],[930,y]],'#c3c9c5',24);path([[150,y],[150,y+d*48],[930,y+d*48],[930,y]],'#8b9698',18);path([[150,y],[150,y+d*48],[930,y+d*48],[930,y]],'#e6d08b',1.5)}rect(270,369,620,35,'#a2b5b7');rect(270,365,620,29,'#dce9e9');for(let x=280;x<880;x+=24){rect(x,369,19,14,'#8eb5c4');rect(x,369,19,3,'#cce5e9')}for(let k=0;k<4;k++){let x=G[k],y=k<2?369:403;path([[x,y],[x,k<2?345:427]],'#bccbd0',8)}rect(935,358,13,36,'#a3b9be');rect(930,351,23,12,'#d8e6e8');rect(933,352,17,5,'#6393a8');}g.drawImage(airport==='SIN'?sinScene:airport==='HKG'?hkgScene:airport==='HND'?hndScene:tpeScene,0,0);for(let l of lanes)oval(72,l.y,23,23,l.owner?'#f2c77c':'#a9f8b8');}else if(airport==='MLE'){if(!mleScene){mleScene=document.createElement('canvas');mleScene.width=W;mleScene.height=H;let b=mleScene.getContext('2d');function rect(x,y,w,h,c){b.fillStyle=c;b.fillRect(x,y,w,h)}function ellipse(x,y,rx,ry,c){b.beginPath();b.ellipse(x,y,rx,ry,0,0,Math.PI*2);b.fillStyle=c;b.fill()}let sea=b.createLinearGradient(0,0,W,H);sea.addColorStop(0,'#397eac');sea.addColorStop(.5,'#4bc6c9');sea.addColorStop(1,'#216f9c');rect(0,0,W,H,sea);for(let i=0;i<45;i++){let x=(i*173)%W,y=(i*83)%H;ellipse(x,y,24+i%17,2,'#d1f7ef44')}ellipse(520,320,515,165,'#83dfd0');ellipse(520,320,500,145,'#c6eee0');ellipse(520,320,485,130,'#f4e6bc');ellipse(520,320,468,115,'#9ac38a');rect(35,278,960,38,'#65747c');for(let x=85;x<970;x+=42)rect(x,296,22,2,'#fff7df');for(let x of [48,968])for(let k=-12;k<=12;k+=6)rect(x,297+k,15,3,'#fff9e8');rect(150,346,780,18,'#929e9e');rect(141,297,18,67,'#929e9e');rect(921,297,18,67,'#929e9e');rect(290,397,610,28,'#d9e8df');for(let x=300;x<890;x+=28){rect(x,400,23,12,'#82b8bf');rect(x,397,23,3,'#f5e5c3')}for(let x of G){rect(x-5,355,10,42,'#b9c7c4')}for(let i=0;i<28;i++){let x=70+i*33,y=238+Math.sin(i*2)*12;rect(x,y,3,13,'#8a7650');for(let k=0;k<5;k++){b.save();b.translate(x,y);b.rotate(k*1.26);ellipse(7,0,10,3,'#4f966d');b.restore()}}for(let i=0;i<7;i++){let x=70+i*55,y=105+Math.sin(i*.7)*22;rect(x,y,28,17,'#c99d70');rect(x-2,y-4,32,5,'#f1d8a4');rect(x+12,y+17,4,20,'#d7c6a0')}ellipse(865,100,105,38,'#8ee1cc');ellipse(865,100,85,25,'#f2e6b9');ellipse(865,100,68,19,'#8dbd80');}g.drawImage(mleScene,0,0)}else if(img.complete&&img.naturalWidth)g.drawImage(img,0,0,W,H);else{g.fillStyle='#a9cb92';g.fillRect(0,0,W,H)}if(drag){let rad=Math.max(95,42/Math.min(c.clientWidth/W,c.clientHeight/H));oval(...E,rad,rad,snap?'#24e68b55':'#a0ffbd35');}oval(...E,23,23,owner?'#f2c77c':'#a9f8b8');g.strokeStyle='#fff';g.lineWidth=3;g.stroke();for(let p of P){if(p!==drag&&p.state==='air'&&p.route.length){line([[p.x,p.y],...p.route],'#fff',6);line([[p.x,p.y],...p.route],'#28b9b0',3)}}if(trace.length){line(trace,'#fff',8);line(trace,snap?'#25d67e':'#26c8dd',4)}if(airport==='TSA'){G.forEach((x,i)=>{let busy=gates[i]!==null;g.save();g.strokeStyle=busy?'#ffd477':'#a9f8b8';g.lineWidth=2;g.setLineDash([5,4]);g.strokeRect(x-30,373,60,44);g.setLineDash([]);g.fillStyle='#153c4cee';g.fillRect(x-36,421,72,22);g.fillStyle=busy?'#ffd477':'#a9f8b8';g.font='bold 13px system-ui';g.textAlign='center';g.fillText('G'+(i+1)+(busy?' 使用中':' 空位'),x,436);g.restore()})}P.forEach(p=>{if(p.warning){g.beginPath();g.arc(p.x,p.y,p.warning===1?52:38,0,Math.PI*2);g.strokeStyle=p.warning===1?'#ffd34f':'#ff514d';g.lineWidth=4;g.stroke()}plane(p);if(p.state==='air'&&p.fuel<45){g.fillStyle='#ffdf70';g.font='bold 14px system-ui';g.textAlign='center';g.fillText('燃油 '+Math.ceil(p.fuel)+'s',p.x,p.y+45)}});if(sel&&P.includes(sel)){g.beginPath();g.arc(sel.x,sel.y,35,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=3;g.stroke()}}
+function pos(e){let b=c.getBoundingClientRect(),s=Math.min(b.width/W,b.height/H);return [(e.clientX-b.left-(b.width-W*s)/2)/s,(e.clientY-b.top-(b.height-H*s)/2)/s]}
+c.onpointerdown=e=>{if(mode==='watch'||!run)return;let q=pos(e),a=P.filter(p=>p.state==='air').map(p=>({p,d:Math.min(Math.hypot(p.x-q[0],p.y-q[1]),Math.hypot(p.x-q[0],p.y-38-q[1]))})).sort((a,b)=>a.d-b.d)[0];if(a&&a.d<Math.max(75,32/Math.min(c.clientWidth/W,c.clientHeight/H))){sel=drag=a.p;trace=[[drag.x,drag.y]];snap=false;c.setPointerCapture(e.pointerId)}};function add(q){if(!drag||snap)return;q=[Math.max(20,Math.min(W-20,q[0])),Math.max(20,Math.min(H-20,q[1]))];let E=(airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')?[72,Math.abs(q[1]-297)<Math.abs(q[1]-475)?297:475]:[72,297];let b=c.getBoundingClientRect(),scale=Math.min(b.width/W,b.height/H),radius=Math.max(95,42/scale),a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1],u=Math.max(0,Math.min(1,((E[0]-a[0])*dx+(E[1]-a[1])*dy)/(dx*dx+dy*dy||1)));if(Math.hypot(a[0]+u*dx-E[0],a[1]+u*dy-E[1])<radius){trace.push(E);drag.lane=E[1]===475?1:0;snap=true;tone('snap');say('✓ 已磁吸進場點')}else if(Math.hypot(q[0]-trace.at(-1)[0],q[1]-trace.at(-1)[1])>4)trace.push(q)}c.onpointermove=e=>add(pos(e));c.onpointerup=e=>{if(!drag)return;add(pos(e));if(trace.length>1){drag.route=smooth(trace).slice(1);drag.land=snap;say(snap?'已安排降落':'航線已更新')}drag=null;trace=[];snap=false};c.onpointercancel=()=>{drag=null;trace=[];snap=false};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else say('此瀏覽器不支援全螢幕，可加入主畫面遊玩')}catch(e){say('全螢幕不可用，請使用橫向畫面')}};$('settings').onclick=()=>{$('audioPanel').hidden=!$('audioPanel').hidden};$('volume').oninput=e=>{volume=Number(e.target.value)/100};$('warnAudio').onchange=e=>{warningAudio=e.target.checked};$('effectAudio').onchange=e=>{effectAudio=e.target.checked};$('sound').onclick=()=>{unlock();muted=!muted;$('sound').textContent=muted?'🔇':'🔊';if(!muted)tone('snap')};$('retry').onclick=()=>{try{sessionStorage.setItem('skyflowRetryMode',mode)}catch(e){}location.reload()};$('menu').onclick=()=>location.reload();$('review').onclick=()=>{$('failure').hidden=true;$('start').textContent='查看結算'};$('airport').onchange=e=>{airport=e.target.value;$('airportName').textContent=airport==='SIN'?'新加坡樟宜 SIN':airport==='HKG'?'香港國際 HKG':airport==='HND'?'東京羽田 HND':airport==='TPE'?'桃園 TPE':airport==='MLE'?'馬爾地夫 MLE':'松山 TSA';say((airport==='TPE'||airport==='HND'||airport==='HKG'||airport==='SIN')?'雙跑道測試：請使用自由或觀賞模式':'松山機場')};$('mode').onchange=e=>{mode=e.target.value;updateLevelBadge();say(mode==='career'?'第 '+level+' 關：完成 '+goal+' 架離場':mode==='watch'?'自動管制，欣賞機場運作':'自由管制，不影響生涯紀錄')};$('nextLevel').onclick=()=>{try{sessionStorage.setItem('skyflowPreviewLevelReplay',String(Math.min(50,level+1)));sessionStorage.setItem('skyflowPreviewLevelAuto',JSON.stringify({speed,muted,volume,warningAudio,effectAudio}))}catch(e){}location.reload()};$('replayLevel').onclick=()=>{try{sessionStorage.setItem('skyflowPreviewLevelReplay',String(level))}catch(e){}location.reload()};$('successMenu').onclick=()=>location.reload();$('start').onclick=()=>{if(ended){$('failure').hidden=false;return}if(completed){$('success').hidden=false;return;}if(airport!=='TSA'&&mode==='career'){say('新機場測試請選自由或觀賞模式');return}$('airport').disabled=true;$('mode').disabled=true;unlock();if(!n){spawn();if(trafficCap()>1&&mode!=='career')spawn();next=trafficInterval()}run=!run;$('start').textContent=run?'暫停':'繼續'};$('speed').onclick=()=>{speed=speed%3+1;$('speed').textContent=speed+'×'};$('clear').onclick=()=>{if(mode==='watch')return;if(sel&&sel.state==='air'){sel.route=[];sel.land=false}};function frame(now){let dt=Math.min(.04,(now-last)/1000||0);last=now;if(run)step(dt*speed);draw();crashDraw(now);requestAnimationFrame(frame)}</script><script>
+// The first five career stages keep the accepted Songshan simulation.
+const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
+let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
+const basePos=pos, baseCrashDraw=crashDraw;
+const tpeArt=new Image(),mleArt=new Image(),hndArt=new Image(),hkgArt=new Image(),sinArt=new Image();
+// Loading screen is drawn without external assets.
+function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:airport==='MLE'?mleArt:airport==='HND'?hndArt:airport==='HKG'?hkgArt:airport==='SIN'?sinArt:null}
+function artReady(){const a=selectedArt();return !a||(a.complete&&a.naturalWidth>0)}
+function loadingArt(){
+ const a=selectedArt(),failed=a&&a.complete&&!a.naturalWidth;
+ const w=c.width,h=H,now=performance.now()/1000;
+ g.save();g.fillStyle='#e1f1f5';g.fillRect(0,0,w,h);g.translate(w/2,h/2);
+ g.fillStyle='#fff';for(const [x,y] of [[-155,-90],[145,-120]]){oval(x,y,38,12,'#fff');oval(x-10,y-10,17,17,'#fff');oval(x+13,y-6,21,15,'#fff')}
+ g.save();g.translate(Math.sin(now*1.8)*42,-105+Math.cos(now*1.8)*8);g.rotate(.65);
+ g.fillStyle='#fff';g.strokeStyle='#477f99';g.lineWidth=2;g.beginPath();g.moveTo(0,-34);g.lineTo(7,-12);g.lineTo(34,12);g.lineTo(34,20);g.lineTo(7,9);g.lineTo(5,26);g.lineTo(15,34);g.lineTo(0,30);g.lineTo(-15,34);g.lineTo(-5,26);g.lineTo(-7,9);g.lineTo(-34,20);g.lineTo(-34,12);g.lineTo(-7,-12);g.closePath();g.fill();g.stroke();g.restore();
+ g.textAlign='center';g.fillStyle='#285b73';g.font='italic bold 36px system-ui';g.fillText('SkyFlow',0,-30);g.font='bold 24px system-ui';g.fillText(layouts[airport].name+' · '+airport,0,10);
+ g.fillStyle='#477f99';g.font='18px system-ui';g.fillText(failed?'機場圖片載入失敗，請重新整理':'機場準備中，請稍候…',0,48);
+ rr(-120,70,240,6,3,'#c0dce5');if(!failed)rr(-120+(Math.sin(now*2)+1)*85,70,70,6,3,'#56a7bd');
+ g.font='14px system-ui';g.fillText('Get ready for takeoff!',0,105);g.restore();
+}
+const originalDraw=draw;
+draw=function(){if(!artReady()){loadingArt();return}originalDraw()};
+
+function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
+pos=function(ev){if(['TPE','TSA','MLE','HND','HKG','SIN'].includes(airport)){const b=c.getBoundingClientRect();return [(ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height]}if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
+const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
+function record(){
+  try{return JSON.parse(localStorage.getItem('skyflowBetaRecords')||'{}')||{}}catch{return {}}
+}
+function checkMission(){
+  if(mode!=='career'||ended||completed||dep<goal)return;
+  const {special,featured}=mission(level);
+  if(featured&&!betaTraffic.departedTypes.has(featured))return;
+  if(special==='types'&&betaTraffic.departedTypes.size<2)return;
+  if(special==='lanes'&&betaTraffic.departedLanes.size<2)return;
+  completed=true;run=false;
+  const best=record();
+  best[level]=Math.max(Number(best[level])||0,safety);
+  try{localStorage.setItem('skyflowBetaRecords',JSON.stringify(best))}catch{}
+  const bestRewardPreviously=readProgress()>level;
+  saveProgress(Math.min(50,level+1));
+  $('start').textContent='任務完成';
+  $('successStats').textContent='第 '+level+' 關完成｜降落 '+arr+' 架｜離場 '+dep+' 架｜最佳安全值 '+best[level];
+  const upcoming=level+1;
+  const rewards=[...Object.values(layouts).filter(l=>l.level===upcoming).map(l=>l.name),
+    ...(milestones.find(row=>row[0]===upcoming)?.slice(1)||[])];
+  $('successQuestion').textContent=rewards.length?'解鎖 '+rewards.join('・'):level===50?'五十關生涯完成！':'前往第 '+upcoming+' 關';
+  if(rewards.length && !bestRewardPreviously){
+    $('unlockTitle').textContent=Object.values(layouts).some(l=>l.level===upcoming)?'新機場開放':'新機型加入';
+    $('unlockItems').textContent=rewards.join('　・　');
+    $('unlockPanel').showModal();
+  }
+  if(rewards.length)$('successQuestion').animate?.([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'scale(1)'}],650);
+  $('nextLevel').hidden=level===50;$('success').hidden=false;tone('dep');
+}
+function setup(){
+  mode=$('mode').value;
+  if(mode==='career')$('airport').value=mission(level).airport;
+  airport=$('airport').value;
+  if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='preview/assets/SIN.webp';
+  if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='preview/assets/HKG.webp';
+  if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='preview/assets/HND.webp';
+  if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='preview/assets/MLE.webp';
+  if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src='preview/assets/TPE.webp';
+  if(airport==='TSA'&&!img.getAttribute('src'))img.src='preview/assets/TSA.webp';
+  $('stage').hidden=mode!=='career';
+  const rect=c.getBoundingClientRect();
+  c.style.objectFit=['TPE','TSA','MLE','HND','HKG','SIN'].includes(airport)?'fill':'contain';
+  airMargin=airport!=='TSA'&&airport!=='TPE'&&airport!=='MLE'&&airport!=='HND'&&airport!=='HKG'&&airport!=='SIN'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
+  c.width=W+2*airMargin;
+  $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
+  $('airportName').textContent=layouts[airport].name+' '+airport;
+  goal=mission(level).goal;
+  const special=mission(level).special;
+  updateLevelBadge();
+  if(mode==='career'&&mission(level).featured)$('levelBadge').textContent+='｜指定 '+mission(level).featured;
+  if(mode==='career'&&special!=='departures')$('levelBadge').textContent+=special==='types'?'｜含兩種機型':'｜兩跑道均須離場';
+  const legacy=airport==='TSA'&&mode==='career'&&level<=5;
+  betaScene=legacy?null:SkyFlowRoutes.build(geometry(airport),W,H);betaTraffic=null;
+  if(betaScene){
+    const data=geometry(airport);
+    const roster=types(airport,mode==='career'?level:50).reverse();
+    const featured=mode==='career'&&mission(level).featured;
+    if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
+    betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
+      fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
+      holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H])),
+      interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
+  }
+  $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
+  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE','HND','HKG','SIN'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
+}
+function stepBeta(dt){
+  const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
+  s.step(dt,drag);P=s.planes;t=s.time;arr=s.arrivals;dep=s.departures;
+  if(arr>previous)tone('land');if(dep>previousDepartures)tone('dep');
+  if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
+  if(s.collision){
+    collide(P.find(p=>p.id===s.collision.first),P.find(p=>p.id===s.collision.second));return;
+  }
+  $('stats').textContent='降落 '+arr+'　離場 '+dep;
+  $('gateStats').textContent='停機位 '+s.stands.filter(id=>id!==null).length+'/'+s.stands.length;
+  if(mode==='career'){const kind=mission(level).special;
+    $('levelBadge').textContent='第 '+level+' 關｜離場 '+Math.min(dep,goal)+'/'+goal+(kind==='types'?'｜機型 '+Math.min(2,s.departedTypes.size)+'/2':kind==='lanes'?'｜跑道 '+Math.min(2,s.departedLanes.size)+'/2':'');
+    const featured=mission(level).featured;if(featured)$('levelBadge').textContent+='｜'+featured+(s.departedTypes.has(featured)?' ✓':' 待離場');}
+  checkMission();
+}
+function drawBeta(){
+  g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
+  const art=['TPE','MLE','HND','HKG','SIN'].includes(airport)&&artReady();
+  if(art)g.drawImage(selectedArt(),0,0,W,H);
+  else if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
+  else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
+    g.fillStyle='#254354';g.font='bold 17px system-ui';g.fillText(layouts[airport].name+'｜配置測試底圖',W/2,29)}
+  for(const gate of betaScene.gates){if(!art){line(gate.taxi,'#526675',11);line(gate.taxi,'#edd07c',2);}
+    const [x,y]=gate.point,occupied=betaTraffic.stands[betaScene.gates.indexOf(gate)]!==null,col=occupied?'#f4d477':'#a5edd0';g.save();g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash([4,3]);g.strokeRect(x-21,y-23,42,30);g.restore();rr(x-29,y+9,58,20,4,'#173e50');g.fillStyle=col;g.font='bold 11px system-ui';g.fillText(gate.id+' '+(occupied?'使用中':'空位'),x,y+23)}
+  for(const r of betaScene.runways){
+    if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
+    const dx=r.end[0]-r.start[0],dy=r.end[1]-r.start[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
+    g.save();g.shadowColor='#ffad45';g.shadowBlur=5;for(let d=12;d<len-10;d+=22){for(const side of [-1,1]){const x=r.start[0]+dx*d/len+nx*side*12,y=r.start[1]+dy*d/len+ny*side*12;oval(x,y,2.3,2.3,'#ffe4a0')}}g.restore();
+    const lane=betaScene.runways.indexOf(r),available=!(airport==='SIN'&&betaTraffic.planes.some(p=>['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)))&&betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);if(drag){const rad=snapRadius(lane),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle='white';g.lineWidth=snap&&betaSnap===lane?4:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
+  }
+  if(trace.length>1){line(trace,'#fff',8);line(trace,snap?'#25d67e':'#26c8dd',4);}
+  const aircraft=betaTraffic.planes;
+  for(const p of aircraft){
+    if(p!==drag&&['air','approach'].includes(p.state)&&p.route.length&&(p.showManualRoute||p.manualPending)){const path=[[p.x,p.y],...p.route];line(path,'#fff',6);line(path,'#28b9b0',3);}
+    if((p===sel&&p.state==='air')||['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)){g.beginPath();g.arc(p.x,p.y,['air','approach'].includes(p.state)?34:24,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=2.5;g.stroke();}
+    const air=['air','approach'].includes(p.state),scale=air?Math.min(.92,.92/p.spec[1]):.45/Math.sqrt(p.spec[1]);
+    g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);const heading=p.a;
+    if(!Number.isFinite(p.visualHeading))p.visualHeading=heading;
+    const turn=Math.atan2(Math.sin(heading-p.visualHeading),Math.cos(heading-p.visualHeading));
+    p.visualHeading+=Math.max(-.16,Math.min(.16,turn));
+    p.a=p.visualHeading;try{plane(p,true)}finally{p.a=heading}g.restore();
+    if(p.state==='service'){const f=Math.max(0,Math.min(1,1-p.service/p.spec[6])),vx=p.x+20+Math.sin(f*Math.PI)*12,vy=p.y+15;rr(vx,vy,15,8,2,'#f4d47c');rr(vx+2,vy+1,5,5,1,'#e6f6ff');oval(vx+3,vy+8,2,2,'#344653');oval(vx+12,vy+8,2,2,'#344653');rr(p.x-22,p.y+26,44,5,2,'#ffffffaa');rr(p.x-22,p.y+26,44*f,5,2,'#35c98a');}
+    if(air){const d=Math.min(Infinity,...aircraft.filter(q=>q!==p&&['air','approach'].includes(q.state)).map(q=>Math.hypot(q.x-p.x,q.y-p.y)));if(d<65){g.beginPath();g.arc(p.x,p.y,d<45?38:52,0,Math.PI*2);g.strokeStyle=d<45?'#ff514d':'#ffd34f';g.lineWidth=4;g.stroke();}}
+  }
+  const boxes=aircraft.map(p=>({x:p.x-16,y:p.y-16,w:32,h:32}));
+  const status={air:'盤旋',approach:'進場',landing:'降落',taxi:'滑行',ready:'待推出',push:'推出',backtrack:'回滑',takeoff:'起飛'};
+  for(const p of aircraft){
+    if(p.x< -airMargin||p.x>W+airMargin||p.y<0||p.y>H)continue;
+    const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
+    const label=p.name+' '+p.type+(p.state==='air'?'': ' · '+(betaScene.gates[p.i]?.id||'')+' '+state);
+    g.font='bold 12px system-ui';
+    const w=Math.ceil(g.measureText(label).width)+20,h=20;
+    const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
+    const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
+    const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
+    p.labelBox=b;boxes.push(b);line([[p.x,p.y],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
+    rr(b.x,b.y,w,h,5,'#faffffed');rr(b.x+2,b.y+2,5,h-4,2,p.spec[5]<=43?'#2789df':p.spec[5]<=46?'#e8b82f':'#ed652e');g.fillStyle='#173e50';g.fillText(label,b.x+w/2+3,b.y+14);
+  }
+  g.restore();
+}
+$('stage').replaceChildren();
+for(let i=1;i<=readProgress();i++)$('stage').add(new Option('第 '+i+' 關',String(i)));
+$('stage').value=String(level);$('stage').onchange=()=>{level=Number($('stage').value);setup()};
+$('mode').onchange=setup;$('airport').onchange=setup;
+$('start').onclick=()=>{
+  if(!artReady()){say('機場準備中，請稍候…');return}
+  if(!betaScene||ended||completed){legacyStart();if(run)$('stage').disabled=true;return}
+  unlock();run=!run;$('stage').disabled=$('airport').disabled=$('mode').disabled=true;
+  $('start').textContent=run?'暫停':'繼續';
+};
+c.onpointerdown=ev=>{
+  if(!betaScene)return legacyPointer.down(ev);
+  if(!run||mode==='watch')return;
+  const [x,y]=pos(ev);
+  const eligible=P.filter(p=>p.state==='air');
+  const labelHit=eligible.find(p=>{const b=p.labelBox;return b&&x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8});
+  const p=labelHit||eligible.sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+  const rect=c.getBoundingClientRect(), touchScale=previewScale();
+  if(!p||(!labelHit&&Math.hypot(x-p.x,y-p.y)>Math.max(75,32/touchScale)))return;
+  sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
+};
+function snapRadius(lane){return Math.max(95,42/previewScale())*(airport==='TPE'&&lane===1?1.25:1)}
+function appendPoint(ev){
+  if(!drag)return;
+  const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))];
+  if(snap)trace.pop();
+  const previous=betaSnap;
+  const a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
+  const candidates=betaScene.runways.map((r,i)=>({i,d:Math.hypot(q[0]-r.entry[0],q[1]-r.entry[1])})).filter(v=>v.d<snapRadius(v.i)).sort((a,b)=>a.d-b.d);
+  betaSnap=candidates[0]?.i??-1;snap=betaSnap>=0;
+  if(snap){trace.push(betaScene.runways[betaSnap].entry);if(previous!==betaSnap){tone('snap');say('✓ 已磁吸進場點')}}
+  else if(Math.hypot(dx,dy)>4)trace.push(q);
+}
+c.onpointermove=ev=>betaScene?appendPoint(ev):legacyPointer.move(ev);
+c.onpointerup=ev=>{
+  if(!betaScene)return legacyPointer.up(ev);
+  if(!drag)return;appendPoint(ev);
+  const path=smooth(trace).slice(1);
+  if(snap)path.push(betaScene.runways[betaSnap].entry);
+  if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;say('已申請進場，等待跑道許可')}
+  else if(path.length){drag.route=path;drag.request=null;drag.custom=[];drag.showManualRoute=true;say('航線已更新')}
+  drag=null;trace=[];snap=false;
+};
+c.onpointercancel=()=>{drag=null;trace=[];snap=false;betaSnap=-1};
+$('clear').onclick=()=>{if(mode==='watch'||!sel||sel.state!=='air')return;sel.route=[];sel.showManualRoute=false;sel.land=false;sel.request=null;sel.custom=[]};
+$('retry').onclick=()=>{
+  try{sessionStorage.setItem('skyflowPreviewLevelReplay',String(level));sessionStorage.setItem('skyflowBetaRetry',JSON.stringify({airport,mode}))}catch{}
+  location.reload();
+};
+try{
+  const retry=JSON.parse(sessionStorage.getItem('skyflowBetaRetry'));
+  sessionStorage.removeItem('skyflowBetaRetry');
+  if(retry){$('airport').value=retry.airport;$('mode').value=retry.mode}
+}catch{}
+setup();
+
+$('ackUnlock').onclick=()=>$('unlockPanel').close();
+
+</script><script>try{let m=sessionStorage.getItem('skyflowRetryMode');sessionStorage.removeItem('skyflowRetryMode');if(['career','free','watch'].includes(m)){$('mode').value=m;$('mode').onchange({target:$('mode')})}}catch(e){}try{let raw=sessionStorage.getItem('skyflowPreviewLevelAuto');sessionStorage.removeItem('skyflowPreviewLevelAuto');if(raw){let cfg=JSON.parse(raw);speed=Math.max(1,Math.min(3,Number(cfg.speed)||1));muted=!!cfg.muted;volume=cfg.volume??.6;warningAudio=cfg.warningAudio!==false;effectAudio=cfg.effectAudio!==false;$('speed').textContent=speed+'×';$('sound').textContent=muted?'🔇':'🔊';$('volume').value=volume*100;$('warnAudio').checked=warningAudio;$('effectAudio').checked=effectAudio;$('start').click();document.addEventListener('pointerdown',unlock,{once:true})}}catch(e){}requestAnimationFrame(frame);
 </script></html>
