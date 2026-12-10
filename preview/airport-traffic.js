@@ -96,7 +96,13 @@
         return;
       }
       const speed={air:p.spec[5],approach:p.spec[5],landing:65,taxi:34,push:32,backtrack:45,takeoff:110};
-      const finished=e.advance(p,p.route,speed[p.state]*dt);
+      let v=speed[p.state];
+      if(p.state==='landing'||p.state==='takeoff'){
+        const total=distance(r.entry,r.exit)||1;
+        const progress=Math.max(0,Math.min(1,distance([p.x,p.y],r.entry)/total));
+        v=p.state==='landing'?85-40*progress:55+85*progress;
+      }
+      const finished=e.advance(p,p.route,v*dt);
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
