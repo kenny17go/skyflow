@@ -1,6 +1,10 @@
 // The first five career stages keep the accepted Songshan simulation.
 const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
-let betaScene=null,betaTraffic=null, betaSnap=-1;
+let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
+const basePos=pos, baseCrashDraw=crashDraw;
+function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
+pos=function(ev){if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
+crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
 const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.onpointermove,up:c.onpointerup};
 function record(){
   try{return JSON.parse(localStorage.getItem('skyflowBetaRecords')||'{}')||{}}catch{return {}}
@@ -35,6 +39,9 @@ function setup(){
   mode=$('mode').value;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
+  const rect=c.getBoundingClientRect();
+  airMargin=airport==='TPE'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
+  c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
   $('airportName').textContent=layouts[airport].name+' '+airport;
   goal=mission(level).goal;
@@ -51,7 +58,7 @@ function setup(){
     if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
-      holds:(airport==='TPE'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W,y*H])),
+      holds:(airport==='TPE'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport==='TPE'&&mode==='free'?(x-.5)*2*airMargin:0),y*H])),
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
@@ -73,7 +80,7 @@ function stepBeta(dt){
   checkMission();
 }
 function drawBeta(){
-  g.save();g.textAlign='center';
+  g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
   if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
     g.fillStyle='#254354';g.font='bold 17px system-ui';g.fillText(layouts[airport].name+'｜配置測試底圖',W/2,29)}
@@ -94,13 +101,13 @@ function drawBeta(){
   const boxes=aircraft.map(p=>({x:p.x-16,y:p.y-16,w:32,h:32}));
   const status={air:'盤旋',approach:'進場',landing:'降落',taxi:'滑行',ready:'待推出',push:'推出',backtrack:'回滑',takeoff:'起飛'};
   for(const p of aircraft){
-    if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
+    if(p.x< -airMargin||p.x>W+airMargin||p.y<0||p.y>H)continue;
     const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
     const label=p.name+' '+p.type+' · '+(betaScene.gates[p.i]?.id||'')+' '+state;
     g.font='bold 11px system-ui';
     const w=Math.ceil(g.measureText(label).width)+12,h=17;
     const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
-    const candidates=positions.map(([dx,dy])=>({x:Math.max(1,Math.min(W-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
+    const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,p.x+dx-w/2)),y:Math.max(1,Math.min(H-h-1,p.y+dy-h/2)),w,h}));
     const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
     boxes.push(b);line([[p.x,p.y],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
     rr(b.x,b.y,w,h,4,'#faffffed');g.fillStyle='#173e50';g.fillText(label,b.x+w/2,b.y+12);
@@ -121,14 +128,14 @@ c.onpointerdown=ev=>{
   if(!run||mode==='watch')return;
   const [x,y]=pos(ev);
   const p=P.filter(p=>p.state==='air').sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
-  const rect=c.getBoundingClientRect(), touchScale=Math.min(rect.width/W,rect.height/H);
+  const rect=c.getBoundingClientRect(), touchScale=previewScale();
   if(!p||Math.hypot(x-p.x,y-p.y)>Math.max(65,30/touchScale))return;
   sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
 function appendPoint(ev){
   if(!drag||snap)return;
-  const q=pos(ev),a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
-  const radius=Math.max(30,24/Math.min(c.getBoundingClientRect().width/W,c.getBoundingClientRect().height/H));
+  const raw=pos(ev),q=[Math.max(20-airMargin,Math.min(W+airMargin-20,raw[0])),Math.max(20,Math.min(H-20,raw[1]))],a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
+  const radius=Math.max(30,24/previewScale());
   betaSnap=betaScene.runways.findIndex(r=>{
     const u=Math.max(0,Math.min(1,((r.entry[0]-a[0])*dx+(r.entry[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
     return Math.hypot(a[0]+dx*u-r.entry[0],a[1]+dy*u-r.entry[1])<radius;
