@@ -1,7 +1,7 @@
 // Candidate image-space geometry; visually estimated, pending movement validation.
 window.SkyFlowGeometry = {
   "TPE": {
-    "image": "assets/TPE-wide.webp",
+    "image": "assets/TPE-wide-art.webp",
     "status": "preview-device-review",
     "runways": [
       {
