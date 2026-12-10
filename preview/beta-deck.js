@@ -86,7 +86,8 @@ function drawBeta(){
   if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
-    if(p===sel&&p.route.length)line([[p.x,p.y],...p.route],'#ffffff99',2);
+    if(p===sel&&p.route.length)line([[p.x,p.y],...p.route],'#ffffff99',3);
+    if(p===sel&&p.state==='air'){g.beginPath();g.arc(p.x,p.y,34,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=4;g.stroke();}
     const air=['air','approach'].includes(p.state),scale=air?.78:.45/Math.sqrt(p.spec[1]);
     g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);plane(p,true);g.restore();
   }
@@ -120,13 +121,14 @@ c.onpointerdown=ev=>{
   if(!run||mode==='watch')return;
   const [x,y]=pos(ev);
   const p=P.filter(p=>p.state==='air').sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
-  if(!p||Math.hypot(x-p.x,y-p.y)>65)return;
+  const rect=c.getBoundingClientRect(), touchScale=Math.min(rect.width/W,rect.height/H);
+  if(!p||Math.hypot(x-p.x,y-p.y)>Math.max(65,30/touchScale))return;
   sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
 };
 function appendPoint(ev){
   if(!drag||snap)return;
   const q=pos(ev),a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
-  const radius=Math.max(30,24/(c.getBoundingClientRect().width/W));
+  const radius=Math.max(30,24/Math.min(c.getBoundingClientRect().width/W,c.getBoundingClientRect().height/H));
   betaSnap=betaScene.runways.findIndex(r=>{
     const u=Math.max(0,Math.min(1,((r.entry[0]-a[0])*dx+(r.entry[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
     return Math.hypot(a[0]+dx*u-r.entry[0],a[1]+dy*u-r.entry[1])<radius;
