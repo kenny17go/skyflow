@@ -2,6 +2,7 @@
 const {layouts,geometry,types,mission,milestones}=SkyFlowBeta;
 let betaScene=null,betaTraffic=null, betaSnap=-1, airMargin=0;
 const basePos=pos, baseCrashDraw=crashDraw;
+const tpeArt=new Image();tpeArt.src='assets/TPE.webp';
 function previewScale(){const b=c.getBoundingClientRect();return Math.min(b.width/c.width,b.height/H)}
 pos=function(ev){if(!airMargin)return basePos(ev);const b=c.getBoundingClientRect(),z=previewScale();return [(ev.clientX-b.left-(b.width-c.width*z)/2)/z-airMargin,(ev.clientY-b.top-(b.height-H*z)/2)/z]};
 crashDraw=function(now){g.save();g.translate(airMargin,0);baseCrashDraw(now);g.restore()};
@@ -63,7 +64,7 @@ function setup(){
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
-  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
+  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':airport==='TPE'?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
@@ -82,13 +83,15 @@ function stepBeta(dt){
 }
 function drawBeta(){
   g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
-  if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
+  const art=airport==='TPE'&&tpeArt.complete&&tpeArt.naturalWidth>0;
+  if(art)g.drawImage(tpeArt,0,0,W,H);
+  else if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
     g.fillStyle='#254354';g.font='bold 17px system-ui';g.fillText(layouts[airport].name+'｜配置測試底圖',W/2,29)}
-  for(const gate of betaScene.gates){line(gate.taxi,'#526675',11);line(gate.taxi,'#edd07c',2);
+  for(const gate of betaScene.gates){if(!art){line(gate.taxi,'#526675',11);line(gate.taxi,'#edd07c',2);}
     const [x,y]=gate.point;rr(x-19,y-10,38,20,5,'#173e50');g.fillStyle='white';g.font='bold 13px system-ui';g.fillText(gate.id,x,y+5)}
   for(const r of betaScene.runways){
-    line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);
+    if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
     oval(...r.entry,18,18,'#a5edd0');g.fillStyle='#183f45';g.fillText(r.id,...[r.entry[0],r.entry[1]+5]);
   }
   if(trace.length>1)line(trace,snap?'#96ffc7':'#fff',3);
