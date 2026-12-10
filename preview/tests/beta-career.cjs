@@ -9,7 +9,7 @@ for(let level=1;level<=50;level++){
 }
 for(const airport of Object.keys(layouts)){
   const g=geometry(airport),e=SkyFlowRoutes.build(g,1031,562);
-  e.gates.forEach((gate,i)=>{const r=e.routes(i);assert.deepEqual(r.landing.at(-1),r.taxi[0]);assert.deepEqual(r.taxi.at(-1),gate.point);assert.deepEqual(r.push.at(-1),e.runways[gate.lane].exit)});
+  e.gates.forEach((gate,i)=>{const r=e.routes(i);assert.deepEqual(r.landing.at(-1),r.taxi[0]);assert.deepEqual(r.taxi.at(-1),gate.point);assert.deepEqual(r.push.at(-1),r.backtrack[0]);assert.deepEqual(r.backtrack.at(-1),r.takeoff[0]);assert.deepEqual(r.takeoff[1],e.runways[gate.lane].end)});
   const sim=SkyFlowTraffic.create(e,{auto:true,cap:8,interval:layouts[airport].interval,fleet:types(airport,50).reverse().map(t=>fleet.find(f=>f[0]===t)),holds:g.holds.map(r=>r.map(([x,y])=>[x*1031,y*562]))});
   let last=0,total=0;
   for(let i=0;i<36000;i++){

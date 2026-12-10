@@ -8,14 +8,38 @@
     points.slice(1).forEach((q,i) => ids.push('edge/'+[key(points[i]),key(q)].sort().join('/')));
     return ids;
   }
+  // Include physical crossings even when intersecting paths have no shared waypoint.
+  function nearSegments(a,b,c,d) {
+    const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+    if(cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0)return true;
+    function near(p,start,end){
+      const dx=end[0]-start[0],dy=end[1]-start[1];
+      const u=Math.max(0,Math.min(1,((p[0]-start[0])*dx+(p[1]-start[1])*dy)/(dx*dx+dy*dy||1)));
+      return distance(p,[start[0]+dx*u,start[1]+dy*u])<32;
+    }
+    return near(a,c,d)||near(b,c,d)||near(c,a,b)||near(d,a,b);
+  }
+  function taxiBlocks(gates){
+    const paths=gates.map(g=>resources(g.taxi));
+    for(let i=0;i<gates.length;i++)for(let j=i+1;j<gates.length;j++){
+      const a=gates[i].taxi,b=gates[j].taxi;
+      for(let m=1;m<a.length;m++)for(let n=1;n<b.length;n++){
+        if(!nearSegments(a[m-1],a[m],b[n-1],b[n]))continue;
+        const id='junction/'+i+'/'+m+'/'+j+'/'+n;
+        paths[i].push(id);paths[j].push(id);
+      }
+    }
+    return paths;
+  }
   function create(e, options={}) {
     const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
       owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
       departedTypes:new Set(), departedLanes:new Set(), maxTraffic:0, overlap:false, parallel:false, maxDepartureWait:0};
     const blocks = new Map(), due=e.runways.map(()=>0);
+    const paths=taxiBlocks(e.gates);
     let serial=0;
     function reserve(p,gate) {
-      const ids=resources(e.gates[gate].taxi);
+      const ids=paths[gate];
       if(ids.some(id=>blocks.has(id)&&blocks.get(id)!==p.id)) return false;
       ids.forEach(id=>blocks.set(id,p.id));
       return true;
@@ -29,7 +53,7 @@
       sim.clear[p.lane]=sim.time+(p.spec[6]>=15?5:3);
     }
     function spawn(lane) {
-      const runway=e.runways[lane], id=++serial;
+      const id=++serial;
       const spec=options.fleet[(id-1)%options.fleet.length];
       const ring=options.holds[lane], p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
         x:ring[0][0],y:ring[0][1],a:0,route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
@@ -66,7 +90,7 @@
       if(p.state==='ready') return;
       if(p.state==='service') {
         p.service-=dt;
-        if(p.service<=0){p.state='ready';p.request=sim.time}
+        if(p.service<=0){p.state='ready';p.readyAt=sim.time;p.request=sim.time}
         return;
       }
       const speed={air:p.spec[5],approach:p.spec[5],landing:65,taxi:34,push:32,backtrack:45,takeoff:110};
@@ -78,8 +102,8 @@
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
-        case 'push':release(p);sim.stands[p.i]=null;move(p,'backtrack',[r.entry]);break;
-        case 'backtrack':move(p,'takeoff',p.r.takeoff.slice(1));break;
+        case 'push':release(p);sim.stands[p.i]=null;move(p,'backtrack',p.r.backtrack);break;
+        case 'backtrack':move(p,'takeoff',p.r.takeoff);break;
         case 'takeoff':releaseRunway(p);p.state='gone';sim.departures++;sim.departedTypes.add(p.type);sim.departedLanes.add(p.lane);break;
       }
     }

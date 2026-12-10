@@ -18,3 +18,15 @@ for(let lv=1;lv<=50;lv++){
  assert.ok(d.run('completed'),String(lv));assert.equal(d.m.get('skyflowPreviewLevel'),String(Math.min(50,lv+1)));
 }
 const d=deck('21','6');assert.equal(d.run('level'),6);assert.equal(d.m.get('skyflowPreviewLevel'),'21');console.log('Career goals, replay and persistence passed');
+// Pointer mapping when a landscape canvas is letterboxed inside the viewport.
+for(const [width,height] of [[844,390],[1180,820],[1440,900]]){
+ const d=deck('11');const canvas=d.element('c');
+ canvas.getBoundingClientRect=()=>({width,height,left:0,top:0});
+ d.element('start').click();d.run('step(.04)');
+ const point=d.run('[P[0].x,P[0].y]'),entry=d.run('betaScene.runways[0].entry');
+ const scale=Math.min(width/1031,height/562);
+ const event=([x,y])=>({clientX:(width-1031*scale)/2+x*scale,clientY:(height-562*scale)/2+y*scale,pointerId:1});
+ canvas.onpointerdown(event(point));canvas.onpointermove(event(entry));canvas.onpointerup(event(entry));
+ d.run('step(.04)');assert.equal(d.run('P[0].state'),'approach');
+}
+console.log('Landscape pointer mapping passed at three viewport sizes');

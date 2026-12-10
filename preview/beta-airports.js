@@ -31,7 +31,8 @@
   function types(id,level){return milestones.filter(row=>row[0]<=level).flatMap(row=>row.slice(1)).filter(t=>(layouts[id].allowed||all).includes(t))}
   function mission(level){
     const airport=airportAt(level),stage=level-layouts[airport].level;
-    return {airport,goal:level<=5?level+1:2+Math.min(4,Math.floor(stage/2)),special:level>5&&stage%3===2?'types':level>10&&stage%3===1?'lanes':'departures'};
+    const featured={MLE:'E190',TPE:'A330',HND:'B787',HKG:'B777F',SIN:level>=46?'A380':'B747-8'};
+    return {airport,featured:stage%4===0?featured[airport]:null,goal:level<=5?level+1:2+Math.min(4,Math.floor(stage/2)),special:level>5&&stage%3===2?'types':level>10&&stage%3===1?'lanes':'departures'};
   }
   root.SkyFlowBeta={layouts,geometry,airportAt,types,mission,milestones,fleet};
 })(typeof window==='undefined'?globalThis:window);

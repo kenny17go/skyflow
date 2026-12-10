@@ -7,7 +7,8 @@ function record(){
 }
 function checkMission(){
   if(mode!=='career'||ended||completed||dep<goal)return;
-  const special=mission(level).special;
+  const {special,featured}=mission(level);
+  if(featured&&!betaTraffic.departedTypes.has(featured))return;
   if(special==='types'&&betaTraffic.departedTypes.size<2)return;
   if(special==='lanes'&&betaTraffic.departedLanes.size<2)return;
   completed=true;run=false;
@@ -39,13 +40,17 @@ function setup(){
   goal=mission(level).goal;
   const special=mission(level).special;
   updateLevelBadge();
+  if(mode==='career'&&mission(level).featured)$('levelBadge').textContent+='｜指定 '+mission(level).featured;
   if(mode==='career'&&special!=='departures')$('levelBadge').textContent+=special==='types'?'｜含兩種機型':'｜兩跑道均須離場';
   const legacy=airport==='TSA'&&mode==='career'&&level<=5;
   betaScene=legacy?null:SkyFlowRoutes.build(geometry(airport),W,H);betaTraffic=null;
   if(betaScene){
     const data=geometry(airport);
+    const roster=types(airport,mode==='career'?level:50).reverse();
+    const featured=mode==='career'&&mission(level).featured;
+    if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',
-      fleet:types(airport,mode==='career'?level:50).reverse().map(t=>fleet.find(f=>f[0]===t)),
+      fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
       holds:data.holds.map(r=>r.map(([x,y])=>[x*W,y*H])),
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8});
   }
@@ -63,7 +68,8 @@ function stepBeta(dt){
   $('stats').textContent='降落 '+arr+'　離場 '+dep;
   $('gateStats').textContent='停機位 '+s.stands.filter(id=>id!==null).length+'/'+s.stands.length;
   if(mode==='career'){const kind=mission(level).special;
-    $('levelBadge').textContent='第 '+level+' 關｜離場 '+Math.min(dep,goal)+'/'+goal+(kind==='types'?'｜機型 '+Math.min(2,s.departedTypes.size)+'/2':kind==='lanes'?'｜跑道 '+Math.min(2,s.departedLanes.size)+'/2':'');}
+    $('levelBadge').textContent='第 '+level+' 關｜離場 '+Math.min(dep,goal)+'/'+goal+(kind==='types'?'｜機型 '+Math.min(2,s.departedTypes.size)+'/2':kind==='lanes'?'｜跑道 '+Math.min(2,s.departedLanes.size)+'/2':'');
+    const featured=mission(level).featured;if(featured)$('levelBadge').textContent+='｜'+featured+(s.departedTypes.has(featured)?' ✓':' 待離場');}
   checkMission();
 }
 function drawBeta(){

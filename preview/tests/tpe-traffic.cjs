@@ -23,3 +23,14 @@ crash.step(.05);
 assert.ok(crash.collision);
 console.log({arrivals:sim.arrivals,departures:sim.departures,maxTraffic:sim.maxTraffic,
   maxDepartureWait:sim.maxDepartureWait,collision:sim.collision});
+// Both runway queues request independent stands, but their taxi paths cross
+// between waypoints. Only one approach may acquire this crossing at a time.
+const crossing=structuredClone(geometry);
+crossing.gates=[geometry.gates[0],geometry.gates[2]];
+crossing.taxiways=[
+  [crossing.runways[0].exit,[.75,.35],[.55,.55],crossing.gates[0].point],
+  [crossing.runways[1].exit,[.55,.35],[.75,.55],crossing.gates[1].point]
+];
+const shared=SkyFlowTraffic.create(SkyFlowRoutes.build(crossing,1031,562),options);
+shared.step(.05);
+assert.equal(shared.owners.filter(id=>id!==null).length,1);
