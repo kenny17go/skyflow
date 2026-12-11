@@ -95,7 +95,7 @@
       if(cruise){
         const candidate={x:start[0],y:start[1]},path=cruise.slice(1);
         const others=sim.planes.filter(airborne).map(p=>({x:p.x,y:p.y,speed:p.spec[5],path:p.route.slice(),loop:p.state==='air'?(p.cruise??p.ring):null}));
-        for(let k=0;k<24;k++){
+        for(let k=0;k<80;k++){
           if(e.advance(candidate,path,spec[5]*.25))path.push(...cruise);
           for(const q of others){
             if(e.advance(q,q.path,q.speed*.25)&&q.loop)q.path.push(...q.loop);
