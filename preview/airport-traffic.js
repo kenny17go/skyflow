@@ -91,7 +91,14 @@
       const spec=options.fleet[(id-1)%options.fleet.length];
       const cruise=options.cruiseBounds&&!options.auto?buildCruise(options.cruiseBounds,id,options.entryDirections??8,spec[0]):null;
       const entry=cruise?cruise[0]:options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
-      const start=entry??ring[0],next=cruise?cruise[1]:entry?ring[0]:ring[1];
+      const target=entry??ring[0],next=cruise?cruise[1]:entry?ring[0]:ring[1];
+      let start=target;
+      if(options.watchBounds&&options.auto){
+        const [l,t,r,b]=options.watchBounds;
+        const edges=[[l-45,target[1]],[r+45,target[1]],[target[0],t-45],[target[0],b+45]];
+        start=edges.sort((a,b)=>distance(a,target)-distance(b,target))[0];
+      }
+      const initial=start===target?next:target;
       if(entry&&sim.planes.some(p=>airborne(p)&&distance([p.x,p.y],entry)<120)){serial--;return;}
       if(cruise){
         const candidate={x:start[0],y:start[1]},path=cruise.slice(1);
@@ -105,7 +112,7 @@
         }
       }
       const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
-        x:start[0],y:start[1],a:Math.atan2(next[1]-start[1],next[0]-start[0]),route:cruise?cruise.slice(1):entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
+        x:start[0],y:start[1],a:Math.atan2(initial[1]-start[1],initial[0]-start[0]),route:start!==target?[target,...ring.slice(1)]:cruise?cruise.slice(1):entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
         ring,cruise,custom:[],service:0,waitSince:sim.time,waitLimit:options.holdLimit&&cruise?options.holdLimit*cruise.reduce((sum,q,i)=>sum+distance(q,cruise[(i+1)%cruise.length]),0)/spec[5]:null};
       sim.planes.push(p);
       due[lane]=sim.time+options.interval;
