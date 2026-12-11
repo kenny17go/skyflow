@@ -1,4 +1,4 @@
-const CACHE='skyflow-v2.2.1-release-1';
+const CACHE='skyflow-v2.2-final-20261211';
 const ROOT=new URL('./',self.location.href).href;
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('skyflow-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
