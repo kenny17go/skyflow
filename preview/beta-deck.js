@@ -130,7 +130,20 @@ function stepBeta(dt){
 function routeColor(p){return p.spec[5]<=40?'#2563eb':p.spec[5]<=43?'#06b6d4':p.spec[5]<=45?'#eab308':p.spec[5]<=47?'#f97316':'#ef4444'}
 function drawBeta(){
   g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
-  if(camera<1){g.fillStyle='#c2dce1';g.fillRect(0,0,W,H);g.strokeStyle='#ffffff40';g.lineWidth=1;for(let x=0;x<W;x+=80){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
+  if(camera<1&&airport!=='MLE'&&artReady()){
+    const image=selectedArt(),iw=image.naturalWidth,ih=image.naturalHeight;
+    const x=W*(1-camera)/2,y=H*(1-camera)/2,w=W*camera,h=H*camera;
+    // Extend only the peripheral scenery, preserving the calibrated central art.
+    g.save();
+    for(const [dx,dy,sx,sy,sw,sh,dw,dh] of [
+      [0,y,0,0,iw*Math.min(.45,x/w),ih,x,h],
+      [x+w,y,iw*(1-Math.min(.45,x/w)),0,iw*Math.min(.45,x/w),ih,x,h],
+      [x,0,0,0,iw,ih*Math.min(.45,y/h),w,y],
+      [x,y+h,0,ih*(1-Math.min(.45,y/h)),iw,ih*Math.min(.45,y/h),w,y]
+    ]){g.save();g.translate(dx+dw/2,dy+dh/2);g.scale(dw===x?-1:1,dh===y?-1:1);g.drawImage(image,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);g.restore();}
+    for(const ix of [0,1])for(const iy of [0,1]){const sw=iw*Math.min(.45,x/w),sh=ih*Math.min(.45,y/h);g.save();g.translate(ix?W-x/2:x/2,iy?H-y/2:y/2);g.scale(-1,-1);g.drawImage(image,ix?iw-sw:0,iy?ih-sh:0,sw,sh,-x/2,-y/2,x,y);g.restore();}
+    g.restore();
+  }
   g.save();g.translate(W*(1-camera)/2,H*(1-camera)/2);g.scale(camera,camera);
   const art=['TPE','MLE','HND','HKG','SIN'].includes(airport)&&artReady();
   if(airport==='MLE'&&art)g.drawImage(mleArt,-W/6,-112*H/675,W*4/3,H*4/3);
