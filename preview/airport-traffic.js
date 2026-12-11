@@ -164,5 +164,30 @@
     };
     return sim;
   }
-  root.SkyFlowTraffic={create};
+  // Independent holding cells in visible world bounds; no airport art changes.
+  function buildHoldSlots(bounds,laneCount,target,{radius=55,gap=75,margin=35}={}){
+    const [left,top,right,bottom]=bounds;
+    if(!bounds.every(Number.isFinite)||right<=left||bottom<=top||
+       !Number.isInteger(laneCount)||laneCount<1||!Number.isInteger(target)||target<0||
+       !Number.isFinite(radius)||radius<30||!Number.isFinite(gap)||gap<65||
+       !Number.isFinite(margin)||margin<0)throw new RangeError('Invalid holding layout');
+    const slots=Array.from({length:laneCount},()=>[]);
+    const pitch=2*radius+gap;
+    const cols=Math.max(0,Math.floor((right-left-2*margin+gap)/pitch));
+    const rows=Math.max(0,Math.floor((bottom-top-2*margin+gap)/pitch));
+    let count=0;
+    for(let row=0;row<rows&&count<target;row++){
+      for(let col=0;col<cols&&count<target;col++){
+        const x=(left+right)/2+(col-(cols-1)/2)*pitch;
+        const y=(top+bottom)/2+(row-(rows-1)/2)*pitch;
+        const ring=Array.from({length:12},(_,i)=>{
+          const angle=i*Math.PI/6;
+          return [x+radius*Math.cos(angle),y+radius*Math.sin(angle)];
+        });
+        slots[count%laneCount].push(ring);count++;
+      }
+    }
+    return slots;
+  }
+  root.SkyFlowTraffic={create,buildHoldSlots};
 })(typeof window==='undefined'?globalThis:window);
