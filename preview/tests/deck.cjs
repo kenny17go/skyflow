@@ -62,3 +62,22 @@ for(const level of [41,50]){
  d.run('step(.04)');assert.equal(d.run('P[0].state'),'approach');
 }
 console.log('Changi desktop lower threshold passed at both career zooms');
+
+// Recreate a taxiing A1 arrival after both runway thresholds have cleared.
+{
+ const d=deck('41');d.element('start').click();d.run('step(.04)');
+ const state=d.run(`(()=>{
+   const first=P[0],next=P[1];
+   betaTraffic.assign(first,0);
+   for(let i=0;i<4000 && !(first.state==='taxi' && betaTraffic.owners[0]===null && t>=betaTraffic.clear[0]);i++)step(.05);
+   const fills=[];const original=oval;
+   try{oval=(x,y,rx,ry,color)=>{if(rx===24&&ry===24)fills.push([x,y,color]);};drawBeta()}finally{oval=original}
+   const colors=betaScene.runways.map(r=>fills.find(f=>f[0]===r.entry[0]&&f[1]===r.entry[1])?.[2]);
+   sel=next;betaTraffic.assign(next,1);step(.05);
+   const waiting=next.state==='air' && next.request!==null;
+   for(let i=0;i<4000 && next.state==='air';i++)step(.05);
+   return [colors.join(','),waiting,next.state,$('msg').textContent];
+ })()`);
+ assert.equal(state[0],'#a5edd0,#a5edd0');assert.equal(state[1],true);
+ assert.equal(state[2],'approach');assert.match(state[3],/已放行 02R\/20L/);
+}

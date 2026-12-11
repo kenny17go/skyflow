@@ -102,8 +102,10 @@ function setup(){
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
+  const pending=airport==='SIN'&&sel?.state==='air'&&sel.request!=null;
   s.step(dt,drag);P=s.planes;t=s.time;arr=s.arrivals;dep=s.departures;
   if(arr>previous)tone('land');if(dep>previousDepartures)tone('dep');
+  if(pending&&sel.state==='approach')say(sel.name+' 已放行 '+betaScene.runways[sel.lane].id);
   if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
   if(s.collision){
     collide(P.find(p=>p.id===s.collision.first),P.find(p=>p.id===s.collision.second));return;
@@ -132,7 +134,7 @@ function drawBeta(){
     if(!art){line([r.start,r.end],'#536471',24);g.setLineDash([19,13]);line([r.start,r.end],'white',2);g.setLineDash([]);}
     const dx=r.end[0]-r.start[0],dy=r.end[1]-r.start[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
     g.save();g.shadowColor='#ffad45';g.shadowBlur=5;for(let d=12;d<len-10;d+=22){for(const side of [-1,1]){const x=r.start[0]+dx*d/len+nx*side*12,y=r.start[1]+dy*d/len+ny*side*12;oval(x,y,2.3,2.3,'#ffe4a0')}}g.restore();
-    const lane=betaScene.runways.indexOf(r),available=!(airport==='SIN'&&betaTraffic.planes.some(p=>['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)))&&betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null);if(drag){const rad=snapRadius(lane),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle=snap&&betaSnap===lane?'#12e0ed':'white';g.lineWidth=snap&&betaSnap===lane?6:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
+    const lane=betaScene.runways.indexOf(r),available=betaTraffic.owners[lane]===null&&betaTraffic.time>=betaTraffic.clear[lane]&&(airport==='SIN'||betaScene.gates.some((q,i)=>q.lane===lane&&betaTraffic.stands[i]===null));if(drag){const rad=snapRadius(lane),active=snap&&betaSnap===lane;oval(...r.entry,rad,rad,active?(available?'#24e68b55':'#f4d47755'):(available?'#a0ffbd35':'#f4d47725'));}oval(...r.entry,24,24,available?'#a5edd0':'#f4d477');g.beginPath();g.arc(...r.entry,24,0,Math.PI*2);g.strokeStyle=snap&&betaSnap===lane?'#12e0ed':'white';g.lineWidth=snap&&betaSnap===lane?6:3;g.stroke();g.fillStyle='#183f45';g.font='bold 11px system-ui';g.fillText(r.id,r.entry[0],r.entry[1]+4);
   }
   if(trace.length>1){const visible=smooth(trace);line(visible,'#fff',8);line(visible,drag?routeColor(drag):'#26c8dd',4);}
   const aircraft=betaTraffic.planes;
@@ -217,7 +219,7 @@ c.onpointerup=ev=>{
   if(!drag||ev.pointerId!==activePointer)return;samplePointer(ev);
   const path=smooth(trace).slice(1);
   if(snap&&Math.hypot(path.at(-1)[0]-betaScene.runways[betaSnap].entry[0],path.at(-1)[1]-betaScene.runways[betaSnap].entry[1])>0.01)path.push(betaScene.runways[betaSnap].entry);
-  if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;say('已申請 '+betaScene.runways[betaSnap].id+'，等待放行')}
+  if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;const taxiBlocker=airport==='SIN'&&betaTraffic.planes.find(p=>p.state==='taxi'||p.state==='push');say('已申請 '+betaScene.runways[betaSnap].id+(taxiBlocker?'，等待 '+taxiBlocker.name+' 淨空共用滑行道':'，等待放行'))}
   else if(path.length){drag.route=path;drag.request=null;drag.custom=[];drag.showManualRoute=true;say('航線已更新')}
   activePointer=null;drag=null;trace=[];snap=false;
 };
