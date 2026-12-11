@@ -106,7 +106,7 @@ function setup(){
       ...(multi?{airCap,holdSlots,perOriginCap:airCap,groundCap:8,variedEntry:level>=11,entryBounds:worldBounds(),entryDirections:level<=10?1:level<=20?2:level<=30?4:level<=40?6:8}: {})});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
-  say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE','HND','HKG','SIN'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
+  say(legacy?'從飛機畫線至綠色進場區':(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
 }
 function stepBeta(dt){
   const s=betaTraffic, previous=arr, previousDepartures=dep, warning=s.warning;
