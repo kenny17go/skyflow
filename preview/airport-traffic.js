@@ -151,7 +151,7 @@
     }
     sim.assign=(p,lane,points=[])=>{
       if(p.state!=='air'||!e.runways[lane]) return false;
-      p.lane=lane;p.custom=points.slice();p.request=sim.time;
+      p.lane=lane;p.custom=points.slice();p.request=p.request??sim.time;
       // Follow the drawn approach while queued, stopping short of the runway.
       if(points.length){const entry=e.runways[lane].entry;const safe=points.filter(q=>distance(q,entry)>95);p.route=options.cruiseBounds?roundRoute([p.x,p.y],safe,turnSize(p.type)):safe.slice();p.custom=p.route.slice();p.manualPending=true;}
       return true;
@@ -176,7 +176,7 @@
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
-        case 'air':p.showManualRoute=false;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
+        case 'air':p.showManualRoute=false;const loop=p.cruise??p.ring;const nearest=loop.reduce((best,q,i)=>distance([p.x,p.y],q)<distance([p.x,p.y],loop[best])?i:best,0);p.route=loop.slice(nearest).concat(loop.slice(0,nearest));if(p.manualPending){p.custom=[];p.manualPending=false;}break;
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
