@@ -331,11 +331,11 @@ root.SkyFlowRoutes={build};
     }
     function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
-      const cruise=options.cruiseBounds&&!options.auto?buildCruise(options.cruiseBounds,id,options.entryDirections??8):null;
+      const spec=options.fleet[(id-1)%options.fleet.length];
+      const cruise=options.cruiseBounds&&!options.auto?buildCruise(options.cruiseBounds,id,options.entryDirections??8,spec[0]):null;
       const entry=cruise?cruise[0]:options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
       const start=entry??ring[0],next=cruise?cruise[1]:entry?ring[0]:ring[1];
       if(entry&&sim.planes.some(p=>airborne(p)&&distance([p.x,p.y],entry)<120)){serial--;return;}
-      const spec=options.fleet[(id-1)%options.fleet.length];
       const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
         x:start[0],y:start[1],a:Math.atan2(next[1]-start[1],next[0]-start[0]),route:cruise?cruise.slice(1):entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
         ring,cruise,custom:[],service:0};
@@ -481,9 +481,10 @@ root.SkyFlowRoutes={build};
     const points=[[x,t+m],[r-m,y],[l+m,y],[x,b-m],[r-m,t+m],[l+m,b-m],[l+m,t+m],[r-m,b-m]];
     return points[(id-1)%Math.max(1,Math.min(8,directions))];
   }
-  function buildCruise(bounds,id,directions=8){
+  function buildCruise(bounds,id,directions=8,type='A320'){
     const [l,t,r,b]=bounds,cx=(l+r)/2,cy=(t+b)/2;
-    const rx=(r-l)/2-32,ry=(b-t)/2-32;
+    const factor=({ATR72:.55,E190:.64,A320:.76,B737:.76,A321neo:.78,A330:.87,B777:.88,B787:.87,A350:.89,A380:1,'B747-8':1,B777F:.96})[type]??.8;
+    const rx=((r-l)/2-32)*factor,ry=((b-t)/2-32)*factor;
     const phase=-Math.PI/2+((id-1)%Math.max(1,directions))*2*Math.PI/Math.max(1,directions);
     const direction=1;
     return Array.from({length:120},(_,i)=>{
