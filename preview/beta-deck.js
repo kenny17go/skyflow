@@ -68,7 +68,7 @@ function setup(){
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
   if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='assets/HKG.webp';
   if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
-  if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE-panorama.webp';
+  if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE-play.webp';
   if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src=geometry('TPE').image;
   if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
@@ -77,7 +77,7 @@ function setup(){
   airMargin=airport!=='TSA'&&airport!=='TPE'&&airport!=='MLE'&&airport!=='HND'&&airport!=='HKG'&&airport!=='SIN'&&mode==='free'&&matchMedia('(orientation: landscape)').matches?Math.max(0,Math.min(650,Math.floor((rect.width/Math.max(1,rect.height)*H-W)/2))):0;
   c.width=W+2*airMargin;
   $('airport').disabled=mode==='career';$('stage').hidden=mode!=='career';
-  $('airportName').textContent=layouts[airport].name+' '+airport;
+  $('airportName').textContent=airport==='MLE'?'🇲🇻 維拉納 MLE':layouts[airport].name+' '+airport;
   goal=mission(level).goal;
   const special=mission(level).special;
   updateLevelBadge();
