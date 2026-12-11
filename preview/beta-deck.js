@@ -67,11 +67,12 @@ function setup(){
     camera=W/1375;
     if(!tsaPanorama.src)tsaPanorama.src='assets/TSA-panorama.webp';
   }
+  if(airport==='MLE')camera=mode==='career'?1-(level-6)/16:.75;
   if(airport==='TPE')camera=mode==='career'?1.18-.02*Math.min(9,Math.max(0,level-11)):1;
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
   if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='assets/HKG.webp';
   if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
-  if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE.webp';
+  if(airport==='MLE'&&!mleArt.getAttribute('src'))mleArt.src='assets/MLE-panorama.webp';
   if(airport==='TPE'&&!tpeArt.getAttribute('src'))tpeArt.src=geometry('TPE').image;
   if(airport==='TSA'&&!img.getAttribute('src'))img.src='assets/TSA.webp';
   $('stage').hidden=mode!=='career';
@@ -122,7 +123,8 @@ function drawBeta(){
   if(camera<1){g.fillStyle='#c2dce1';g.fillRect(0,0,W,H);g.strokeStyle='#ffffff40';g.lineWidth=1;for(let x=0;x<W;x+=80){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
   g.save();g.translate(W*(1-camera)/2,H*(1-camera)/2);g.scale(camera,camera);
   const art=['TPE','MLE','HND','HKG','SIN'].includes(airport)&&artReady();
-  if(art)g.drawImage(selectedArt(),0,0,W,H);
+  if(airport==='MLE'&&art)g.drawImage(mleArt,-W/6,-112*H/675,W*4/3,H*4/3);
+  else if(art)g.drawImage(selectedArt(),0,0,W,H);
   else if(airport==='TSA'&&tsaPanorama.naturalWidth)g.drawImage(tsaPanorama,-172,-94,1375,750);
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
     g.fillStyle='#254354';g.font='bold 17px system-ui';g.fillText(layouts[airport].name+'｜配置測試底圖',W/2,29)}
