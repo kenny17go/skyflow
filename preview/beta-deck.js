@@ -94,12 +94,12 @@ function setup(){
     if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     const multi=mode==='career'&&level>=6;
     const airCap=level<=10?3+(level>=9?1:0):level<=20?4+(level>=16?1:0):level<=30?5+(level>=26?1:0):level<=40?6+Math.floor((level-31)/4):level<=45?8+(level>=44?1:0):9+(level>=48?1:0);
-    const holdSlots=multi?SkyFlowTraffic.buildHoldSlots(worldBounds(),betaScene.runways.length,airCap,{radius:level>=46?75:55}):null;
+    const holdSlots=multi?SkyFlowTraffic.buildHoldSlots(worldBounds(),betaScene.runways.length,airCap,{radius:level>=46?75:55,entryAngles:level<=10?1:level<=20?2:level<=30?3:level<=40?4:6}):null;
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
       holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H]).map(([x,y])=>worldPoint(x,y))),
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8,
-      ...(multi?{airCap,holdSlots,perOriginCap:airCap,groundCap:8}: {})});
+      ...(multi?{airCap,holdSlots,perOriginCap:airCap,groundCap:8,variedEntry:level>=11}: {})});
   }
   $('gateStats').textContent='停機位 0/'+(betaScene?betaScene.gates.length:4);
   say(legacy?'從飛機畫線至綠色進場區':(airport==='TSA'?'':['TPE','MLE','HND','HKG','SIN'].includes(airport)?'正式美術校準中｜':'測試底圖｜')+(mode==='watch'?'自動管制':'拖曳飛機至跑道入口'));
