@@ -6,9 +6,9 @@ function screenPoint(x,y){return [W/2+(x-W/2)*camera,H/2+(y-H/2)*camera]}
 function worldPoint(x,y){return [W/2+(x-W/2)/camera,H/2+(y-H/2)/camera]}
 function worldBounds(){const a=worldPoint(0,0),b=worldPoint(W,H);return [a[0],a[1],b[0],b[1]]}
 const basePos=pos, baseCrashDraw=crashDraw;
-const tsaPanorama=new Image(),tpeArt=new Image(),mleArt=new Image(),hndArt=new Image(),hkgArt=new Image(),sinArt=new Image();
+const tpeArt=new Image(),mleArt=new Image(),hndArt=new Image(),hkgArt=new Image(),sinArt=new Image();
 // Loading screen is drawn without external assets.
-function selectedArt(){return airport==='TSA'?(mode==='career'?img:tsaPanorama):airport==='TPE'?tpeArt:airport==='MLE'?mleArt:airport==='HND'?hndArt:airport==='HKG'?hkgArt:airport==='SIN'?sinArt:null}
+function selectedArt(){return airport==='TSA'?img:airport==='TPE'?tpeArt:airport==='MLE'?mleArt:airport==='HND'?hndArt:airport==='HKG'?hkgArt:airport==='SIN'?sinArt:null}
 function artReady(){const a=selectedArt();return !a||(a.complete&&a.naturalWidth>0)}
 function loadingArt(){
  const a=selectedArt(),failed=a&&a.complete&&!a.naturalWidth;
@@ -63,10 +63,7 @@ function setup(){
   camera=mode==='career'?careerZoom(level):1;
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
-  if(airport==='TSA'&&mode!=='career'){
-    camera=W/1375;
-    if(!tsaPanorama.src)tsaPanorama.src='assets/TSA-panorama.webp';
-  }
+  if(airport==='TSA')camera=1;
   if(airport==='MLE')camera=mode==='career'?1-(level-6)/16:.75;
   if(airport==='TPE')camera=mode==='career'?1.18-.02*Math.min(9,Math.max(0,level-11)):1;
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
@@ -91,7 +88,9 @@ function setup(){
   betaScene=legacy?null:SkyFlowRoutes.build(geometry(airport),W,H);betaTraffic=null;
   if(betaScene){
     const data=geometry(airport);
-    const roster=types(airport,mode==='career'?level:50).reverse();
+    const fleetLevel=mode==='career'?level:(airport==='TSA'?readProgress():50);
+    const roster=types(airport,fleetLevel);
+    if(airport!=='TSA')roster.reverse();
     const featured=mode==='career'&&mission(level).featured;
     if(featured&&roster.includes(featured)){roster.splice(roster.indexOf(featured),1);roster.unshift(featured)}
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
@@ -125,7 +124,7 @@ function drawBeta(){
   const art=['TPE','MLE','HND','HKG','SIN'].includes(airport)&&artReady();
   if(airport==='MLE'&&art)g.drawImage(mleArt,-W/6,-112*H/675,W*4/3,H*4/3);
   else if(art)g.drawImage(selectedArt(),0,0,W,H);
-  else if(airport==='TSA'&&tsaPanorama.naturalWidth)g.drawImage(tsaPanorama,-172,-94,1375,750);
+  else if(airport==='TSA'&&img.naturalWidth)g.drawImage(img,0,0,W,H);
   else{g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,W,H);
     g.fillStyle='#254354';g.font='bold 17px system-ui';g.fillText(layouts[airport].name+'｜配置測試底圖',W/2,29)}
   for(const gate of betaScene.gates){if(!art){line(gate.taxi,'#526675',11);line(gate.taxi,'#edd07c',2);}
