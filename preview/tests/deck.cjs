@@ -44,3 +44,21 @@ for(let expected of [2,3,4,5,1]){
  assert.equal(speedDeck.run('speed'),expected);
 }
 console.log('Speed selector 1–5× cycle passed');
+
+// Drag across the upper threshold on the way to the lower one at desktop zoom.
+for(const level of [41,50]){
+ const d=deck(String(level)),canvas=d.element('c');
+ canvas.getBoundingClientRect=()=>({width:1440,height:900,left:0,top:0});
+ d.element('start').click();d.run('step(.04)');
+ const event=expr=>{
+   const [x,y]=d.run('screenPoint(...('+expr+'))');
+   return {clientX:x*1440/1031,clientY:y*900/562,pointerId:1,pointerType:'mouse'};
+ };
+ canvas.onpointerdown(event('[P[0].x,P[0].y]'));
+ canvas.onpointermove(event('betaScene.runways[0].entry'));assert.equal(d.run('betaSnap'),0);
+ const lower=event('betaScene.runways[1].entry');
+ canvas.onpointermove(lower);assert.equal(d.run('betaSnap'),1);
+ canvas.onpointerup(lower);assert.equal(d.run('P[0].lane'),1);
+ d.run('step(.04)');assert.equal(d.run('P[0].state'),'approach');
+}
+console.log('Changi desktop lower threshold passed at both career zooms');

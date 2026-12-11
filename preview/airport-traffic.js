@@ -121,8 +121,19 @@
       sim.time+=dt;
       e.runways.forEach((_,lane)=>{
         if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.origin===lane)&&sim.planes.length<options.cap)spawn(lane);
-        dispatch(lane,held);
       });
+      if(options.sharedRunwayTaxi){
+        // The shared corridor serves the oldest pending runway request first.
+        const oldest=e.runways.map(()=>Infinity);
+        for(const p of sim.planes){
+          if(p!==held&&p.request!==null&&['air','ready'].includes(p.state))
+            oldest[p.lane]=Math.min(oldest[p.lane],p.request);
+        }
+        const order=e.runways.map((_,lane)=>lane).sort((a,b)=>oldest[a]-oldest[b]);
+        for(const lane of order)dispatch(lane,held);
+      }else{
+        e.runways.forEach((_,lane)=>dispatch(lane,held));
+      }
       sim.parallel ||= sim.owners.filter(x=>x!==null).length>1;
       sim.planes.forEach(p=>{if(p!==held)update(p,dt)});
       sim.planes=sim.planes.filter(p=>p.state!=='gone');
