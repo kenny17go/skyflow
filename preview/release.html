@@ -421,7 +421,7 @@ root.SkyFlowRoutes={build};
     }
     sim.assign=(p,lane,points=[])=>{
       if(p.state!=='air'||!e.runways[lane]) return false;
-      p.lane=lane;p.custom=points.slice();p.request=sim.time;
+      p.lane=lane;p.custom=points.slice();p.request=p.request??sim.time;
       // Follow the drawn approach while queued, stopping short of the runway.
       if(points.length){const entry=e.runways[lane].entry;const safe=points.filter(q=>distance(q,entry)>95);p.route=options.cruiseBounds?roundRoute([p.x,p.y],safe,turnSize(p.type)):safe.slice();p.custom=p.route.slice();p.manualPending=true;}
       return true;
@@ -446,7 +446,7 @@ root.SkyFlowRoutes={build};
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
-        case 'air':p.showManualRoute=false;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
+        case 'air':p.showManualRoute=false;const loop=p.cruise??p.ring;const nearest=loop.reduce((best,q,i)=>distance([p.x,p.y],q)<distance([p.x,p.y],loop[best])?i:best,0);p.route=loop.slice(nearest).concat(loop.slice(0,nearest));if(p.manualPending){p.custom=[];p.manualPending=false;}break;
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
@@ -826,7 +826,8 @@ function appendPoint(ev){
   const previous=betaSnap;
   const a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
   const candidates=betaScene.runways.map((r,i)=>({i,d:Math.hypot(q[0]-r.entry[0],q[1]-r.entry[1])})).filter(v=>v.d<snapRadius(v.i)).sort((a,b)=>a.d-b.d);
-  betaSnap=candidates[0]?.i??-1;snap=betaSnap>=0;
+  const retained=previous>=0&&Math.hypot(raw[0]-betaScene.runways[previous].entry[0],raw[1]-betaScene.runways[previous].entry[1])<snapRadius(previous)*1.25;
+  betaSnap=retained&&(!candidates.length||candidates[0].i===previous||candidates[0].d+12>=Math.hypot(q[0]-betaScene.runways[previous].entry[0],q[1]-betaScene.runways[previous].entry[1]))?previous:candidates[0]?.i??-1;snap=betaSnap>=0;
   if(snap){if(Math.hypot(dx,dy)>4)trace.push(q);trace.push(betaScene.runways[betaSnap].entry);if(previous!==betaSnap){tone('snap');say('✓ 已吸附 '+betaScene.runways[betaSnap].id)}}
   else if(Math.hypot(dx,dy)>4)trace.push(q);
 }
