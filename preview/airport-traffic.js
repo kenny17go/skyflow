@@ -47,6 +47,16 @@
     return out;
   }
   function turnSize(type){return ({ATR72:24,E190:32,A320:40,B737:40,A321neo:44,A330:52,B777:56,B787:52,A350:56,A380:70,'B747-8':70,B777F:64})[type]??40}
+  function alignedApproach(start,points,runway,radius,bounds){
+    const entry=runway.entry,exit=runway.exit,len=distance(entry,exit);
+    const u=[(exit[0]-entry[0])/len,(exit[1]-entry[1])/len];
+    let lead=Math.max(100,radius*2);
+    if(bounds){const [l,t,r,b]=bounds;for(let i=0;i<2;i++){const lo=i?t:l,hi=i?b:r;if(u[i]>0)lead=Math.min(lead,(entry[i]-lo-5)/u[i]);else if(u[i]<0)lead=Math.min(lead,(hi-5-entry[i])/-u[i]);}}
+    lead=Math.max(0,lead);
+    const fix=[entry[0]-u[0]*lead,entry[1]-u[1]*lead];
+    const route=roundRoute(start,[...points.filter(p=>distance(p,entry)>Math.max(95,lead)),fix,entry],radius);
+    return route;
+  }
   function create(e, options={}) {
     const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
       owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
@@ -115,7 +125,7 @@
           p.i=gate;p.r=e.routes(gate);sim.stands[gate]=p.id;
           sim.overlap ||= sim.planes.some(q=>q.lane===lane&&q.state==='service');
           const approach=[...(p.manualPending?p.route:p.custom),p.r.landing[0]];
-          move(p,'approach',options.cruiseBounds&&!options.auto?roundRoute([p.x,p.y],approach,turnSize(p.type)):approach);p.manualPending=false;
+          move(p,'approach',options.cruiseBounds&&!options.auto?alignedApproach([p.x,p.y],approach.slice(0,-1),e.runways[lane],turnSize(p.type),options.cruiseBounds):approach);p.manualPending=false;
         }
         p.request=null;sim.owners[lane]=p.id;return;
       }
@@ -240,5 +250,5 @@
       return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];
     });
   }
-  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry,buildCruise,roundRoute,turnSize};
+  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry,buildCruise,roundRoute,turnSize,alignedApproach};
 })(typeof window==='undefined'?globalThis:window);
