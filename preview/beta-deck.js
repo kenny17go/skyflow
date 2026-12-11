@@ -225,7 +225,7 @@ c.onpointerup=ev=>{
   const path=smooth(trace).slice(1);
   if(snap&&Math.hypot(path.at(-1)[0]-betaScene.runways[betaSnap].entry[0],path.at(-1)[1]-betaScene.runways[betaSnap].entry[1])>0.01)path.push(betaScene.runways[betaSnap].entry);
   if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;const taxiBlocker=airport==='SIN'&&betaTraffic.planes.find(p=>p.state==='taxi'||p.state==='push');say('已申請 '+betaScene.runways[betaSnap].id+(taxiBlocker?'，等待 '+taxiBlocker.name+' 淨空共用滑行道':'，等待放行'))}
-  else if(path.length){drag.route=path;drag.request=null;drag.custom=[];drag.showManualRoute=true;say('航線已更新')}
+  else if(path.length){betaTraffic.redirect(drag,path);drag.showManualRoute=true;say('航線已更新')}
   activePointer=null;drag=null;trace=[];snap=false;
 };
 c.onpointercancel=ev=>{if(betaScene&&ev.pointerId!==activePointer)return;activePointer=null;drag=null;trace=[];snap=false;betaSnap=-1};
