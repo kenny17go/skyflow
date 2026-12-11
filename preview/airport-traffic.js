@@ -61,9 +61,12 @@
     }
     function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
+      const entry=options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
+      const start=entry??ring[0],next=entry?ring[0]:ring[1];
+      if(entry&&sim.planes.some(p=>airborne(p)&&distance([p.x,p.y],entry)<120)){serial--;return;}
       const spec=options.fleet[(id-1)%options.fleet.length];
       const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
-        x:ring[0][0],y:ring[0][1],a:Math.atan2(ring[1][1]-ring[0][1],ring[1][0]-ring[0][0]),route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
+        x:start[0],y:start[1],a:Math.atan2(next[1]-start[1],next[0]-start[0]),route:entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
         ring,custom:[],service:0};
       sim.planes.push(p);
       due[lane]=sim.time+options.interval;
@@ -202,5 +205,10 @@
     }
     return slots;
   }
-  root.SkyFlowTraffic={create,buildHoldSlots};
+  function boundaryEntry(bounds,target,id,directions=1){
+    const [l,t,r,b]=bounds,m=20,x=(l+r)/2,y=(t+b)/2;
+    const points=[[x,t+m],[r-m,y],[l+m,y],[x,b-m],[r-m,t+m],[l+m,b-m],[l+m,t+m],[r-m,b-m]];
+    return points[(id-1)%Math.max(1,Math.min(8,directions))];
+  }
+  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry};
 })(typeof window==='undefined'?globalThis:window);
