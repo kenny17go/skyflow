@@ -391,7 +391,7 @@ root.SkyFlowRoutes={build};
       if(sim.owners[lane]!==null||sim.time<sim.clear[lane]) return;
       if(options.sharedRunwayTaxi&&sim.planes.some(p=>['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)))return;
       const queue=sim.planes.filter(p=>p!==held&&p.lane===lane&&p.request!==null&&['air','ready'].includes(p.state))
-        .sort((a,b)=>a.request-b.request||a.id-b.id);
+        .sort((a,b)=>{const urgency=p=>p.state==='air'&&p.waitLimit&&p.waitLimit-(sim.time-p.waitSince)<=p.waitLimit*.1?0:1;return urgency(a)-urgency(b)||a.request-b.request||a.id-b.id;});
       for(const p of queue) {
         if(p.state==='ready') {
           if(!reserve(p,p.i)) continue;
@@ -725,7 +725,7 @@ function stepBeta(dt){
   if(pending&&sel.state==='approach')say(sel.name+' 已放行 '+betaScene.runways[sel.lane].id);
   if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
   if(s.timeout){tone('fuel');fail(s.timeout.name+' '+s.timeout.type+' 空中等待超時');return;}
-  for(const p of P){if(p.state==='air'&&p.waitLimit&&p.waitRemaining<=p.waitLimit/(level<=10?5:level<=20?4:level<=40?3:2)&&!p.waitAlert){p.waitAlert=true;tone('fuel');say(p.name+' 剩餘一圈等待時間，請優先安排降落')}}
+  for(const p of P){if(p.state==='air'&&p.waitLimit&&p.waitRemaining<=p.waitLimit*.3&&!p.waitAlert){p.waitAlert=true;tone('fuel');say(p.name+' 剩餘一圈等待時間，請優先安排降落')}}
   if(s.collision){
     collide(P.find(p=>p.id===s.collision.first),P.find(p=>p.id===s.collision.second));return;
   }
