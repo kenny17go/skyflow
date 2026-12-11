@@ -87,6 +87,7 @@
     }
     function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
+      if(options.auto&&options.smoothWatch){const closed=roundRoute(ring.at(-1),[...ring,ring[0]],24);ring=closed.slice(0,-1);}
       const spec=options.fleet[(id-1)%options.fleet.length];
       const cruise=options.cruiseBounds&&!options.auto?buildCruise(options.cruiseBounds,id,options.entryDirections??8,spec[0]):null;
       const entry=cruise?cruise[0]:options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
