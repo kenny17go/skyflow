@@ -149,7 +149,7 @@ function drawBeta(){
   if(trace.length>1){const visible=smooth(trace);line(visible,'#fff',8);line(visible,drag?routeColor(drag):'#26c8dd',4);}
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
-    if(p!==drag&&['air','approach'].includes(p.state)&&p.route.length&&(p.showManualRoute||p.manualPending)){const path=[[p.x,p.y],...p.route];line(path,'#fff',7);line(path,routeColor(p),4);}
+    if(p!==drag&&['air','approach'].includes(p.state)&&(p.showManualRoute||p.manualPending)){const path=[[p.x,p.y],...p.route];if(p.state==='air'&&p.request!=null)path.push(betaScene.runways[p.lane].entry);line(path,'#fff',7);line(path,routeColor(p),4);}
     if((p===sel&&p.state==='air')||['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)){g.beginPath();g.arc(p.x,p.y,['air','approach'].includes(p.state)?34:24,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=2.5;g.stroke();}
     const air=['air','approach'].includes(p.state),scale=air?Math.min(.92,.92/p.spec[1]):.45/Math.sqrt(p.spec[1]);
     g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);const heading=p.a;
@@ -203,7 +203,7 @@ c.onpointerdown=ev=>{
 function snapRadius(lane){
   if(airport==='SIN'){
     const [a,b]=betaScene.runways;
-    return .48*Math.hypot(a.entry[0]-b.entry[0],a.entry[1]-b.entry[1]);
+    return Math.max(.65*Math.hypot(a.entry[0]-b.entry[0],a.entry[1]-b.entry[1]),36/(previewScale()*camera));
   }
   return Math.max(95,42/(previewScale()*camera))*(airport==='TPE'&&lane===1?1.25:1)}
 function appendPoint(ev){
@@ -228,7 +228,7 @@ c.onpointerup=ev=>{
   if(!betaScene)return legacyPointer.up(ev);
   if(!drag||ev.pointerId!==activePointer)return;samplePointer(ev);
   const path=smooth(trace).slice(1);
-  if(snap&&Math.hypot(path.at(-1)[0]-betaScene.runways[betaSnap].entry[0],path.at(-1)[1]-betaScene.runways[betaSnap].entry[1])>0.01)path.push(betaScene.runways[betaSnap].entry);
+  if(snap&&(!path.length||Math.hypot(path.at(-1)[0]-betaScene.runways[betaSnap].entry[0],path.at(-1)[1]-betaScene.runways[betaSnap].entry[1])>0.01))path.push(betaScene.runways[betaSnap].entry);
   if(snap){betaTraffic.assign(drag,betaSnap,path);drag.showManualRoute=true;const taxiBlocker=airport==='SIN'&&betaTraffic.planes.find(p=>p.state==='taxi'||p.state==='push');say('已申請 '+betaScene.runways[betaSnap].id+(taxiBlocker?'，等待 '+taxiBlocker.name+' 淨空共用滑行道':'，等待放行'))}
   else if(path.length){betaTraffic.redirect(drag,path);drag.showManualRoute=true;say('航線已更新')}
   activePointer=null;drag=null;trace=[];snap=false;
