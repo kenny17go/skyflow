@@ -116,7 +116,7 @@ function stepBeta(dt){
   if(pending&&sel.state==='approach')say(sel.name+' 已放行 '+betaScene.runways[sel.lane].id);
   if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
   if(s.timeout){tone('fuel');fail(s.timeout.name+' '+s.timeout.type+' 空中等待超時');return;}
-  for(const p of P){if(p.state==='air'&&p.waitLimit&&p.waitRemaining<=p.waitLimit/(level<=10?5:level<=20?4:level<=40?3:2)&&!p.waitAlert){p.waitAlert=true;tone('fuel');say(p.name+' 剩餘一圈等待時間，請優先安排降落')}}
+  for(const p of P){if(p.state==='air'&&p.waitLimit&&p.waitRemaining<=p.waitLimit*.3&&!p.waitAlert){p.waitAlert=true;tone('fuel');say(p.name+' 剩餘一圈等待時間，請優先安排降落')}}
   if(s.collision){
     collide(P.find(p=>p.id===s.collision.first),P.find(p=>p.id===s.collision.second));return;
   }
