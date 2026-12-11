@@ -99,6 +99,7 @@ function setup(){
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
       holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H]).map(([x,y])=>worldPoint(x,y))),
       cruiseBounds:mode!=='watch'?worldBounds():null,
+      holdLimit:multi?(level<=10?5:level<=20?4:level<=40?3:2):0,
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8,
       ...(multi?{airCap,holdSlots,perOriginCap:airCap,groundCap:8,variedEntry:level>=11,entryBounds:worldBounds(),entryDirections:level<=10?1:level<=20?2:level<=30?4:level<=40?6:8}: {})});
   }
@@ -112,6 +113,8 @@ function stepBeta(dt){
   if(arr>previous)tone('land');if(dep>previousDepartures)tone('dep');
   if(pending&&sel.state==='approach')say(sel.name+' 已放行 '+betaScene.runways[sel.lane].id);
   if(s.warning&&!warning){tone('warn');say('航班接近，請調整航線')}
+  if(s.timeout){tone('fuel');fail(s.timeout.name+' '+s.timeout.type+' 空中等待超時');return;}
+  for(const p of P){if(p.state==='air'&&p.waitLimit&&p.waitRemaining<=p.waitLimit/(level<=10?5:level<=20?4:level<=40?3:2)&&!p.waitAlert){p.waitAlert=true;tone('fuel');say(p.name+' 剩餘一圈等待時間，請優先安排降落')}}
   if(s.collision){
     collide(P.find(p=>p.id===s.collision.first),P.find(p=>p.id===s.collision.second));return;
   }
@@ -162,14 +165,14 @@ function drawBeta(){
   for(const p of aircraft){
     const [sx,sy]=screenPoint(p.x,p.y);if(sx<0||sx>W||sy<0||sy>H)continue;
     const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
-    const label=p.name+' '+p.type+(p.state==='air'?'': ' · '+(betaScene.gates[p.i]?.id||'')+' '+state);
+    const label=p.name+' '+p.type+(p.state==='air'&&p.waitAlert?' · '+Math.ceil(p.waitRemaining)+'s':'')+(p.state==='air'?'': ' · '+(betaScene.gates[p.i]?.id||'')+' '+state);
     g.font='bold 12px system-ui';
     const w=Math.ceil(g.measureText(label).width)+20,h=20;
     const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
     const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,sx+dx-w/2)),y:Math.max(1,Math.min(H-h-1,sy+dy-h/2)),w,h}));
     const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
     const [bx,by]=worldPoint(b.x,b.y);p.labelBox={x:bx,y:by,w:b.w/camera,h:b.h/camera};boxes.push(b);line([[sx,sy],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
-    rr(b.x,b.y,w,h,5,'#faffffed');rr(b.x+2,b.y+2,5,h-4,2,routeColor(p));g.fillStyle='#173e50';g.fillText(label,b.x+w/2+3,b.y+14);
+    rr(b.x,b.y,w,h,5,'#faffffed');rr(b.x+2,b.y+2,5,h-4,2,routeColor(p));g.fillStyle=p.state==='air'&&p.waitAlert?'#b91c1c':'#173e50';g.fillText(label,b.x+w/2+3,b.y+14);
   }
   g.restore();
 }
