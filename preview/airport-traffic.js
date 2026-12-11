@@ -120,7 +120,18 @@
       if(sim.collision)return;
       sim.time+=dt;
       e.runways.forEach((_,lane)=>{
-        if(sim.time>=due[lane]&&!sim.planes.some(p=>airborne(p)&&p.origin===lane)&&sim.planes.length<options.cap)spawn(lane);
+        if(sim.time<due[lane])return;
+        const air=sim.planes.filter(airborne);
+        if(!options.airCap){
+          if(!air.some(p=>p.origin===lane)&&sim.planes.length<options.cap)spawn(lane);
+          return;
+        }
+        const ground=sim.planes.length-air.length;
+        const entry=options.holds[lane][0];
+        if(air.length>=options.airCap||ground>=(options.groundCap??options.cap))return;
+        if(air.some(p=>distance([p.x,p.y],entry)<Math.max(95,options.spawnClearance??120)))return;
+        if(air.filter(p=>p.origin===lane).length>=(options.perOriginCap??1))return;
+        spawn(lane);
       });
       if(options.sharedRunwayTaxi){
         // The shared corridor serves the oldest pending runway request first.
