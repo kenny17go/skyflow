@@ -331,13 +331,14 @@ root.SkyFlowRoutes={build};
     }
     function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
-      const entry=options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
-      const start=entry??ring[0],next=entry?ring[0]:ring[1];
+      const cruise=options.cruiseBounds&&!options.auto?buildCruise(options.cruiseBounds,id,options.entryDirections??8):null;
+      const entry=cruise?cruise[0]:options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
+      const start=entry??ring[0],next=cruise?cruise[1]:entry?ring[0]:ring[1];
       if(entry&&sim.planes.some(p=>airborne(p)&&distance([p.x,p.y],entry)<120)){serial--;return;}
       const spec=options.fleet[(id-1)%options.fleet.length];
       const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
-        x:start[0],y:start[1],a:Math.atan2(next[1]-start[1],next[0]-start[0]),route:entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
-        ring,custom:[],service:0};
+        x:start[0],y:start[1],a:Math.atan2(next[1]-start[1],next[0]-start[0]),route:cruise?cruise.slice(1):entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
+        ring,cruise,custom:[],service:0};
       sim.planes.push(p);
       due[lane]=sim.time+options.interval;
     }
@@ -398,7 +399,7 @@ root.SkyFlowRoutes={build};
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
-        case 'air':p.showManualRoute=false;p.route=p.ring.slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
+        case 'air':p.showManualRoute=false;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
@@ -480,7 +481,17 @@ root.SkyFlowRoutes={build};
     const points=[[x,t+m],[r-m,y],[l+m,y],[x,b-m],[r-m,t+m],[l+m,b-m],[l+m,t+m],[r-m,b-m]];
     return points[(id-1)%Math.max(1,Math.min(8,directions))];
   }
-  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry};
+  function buildCruise(bounds,id,directions=8){
+    const [l,t,r,b]=bounds,cx=(l+r)/2,cy=(t+b)/2;
+    const rx=(r-l)/2-32,ry=(b-t)/2-32;
+    const phase=-Math.PI/2+((id-1)%Math.max(1,directions))*2*Math.PI/Math.max(1,directions);
+    const direction=1;
+    return Array.from({length:120},(_,i)=>{
+      const a=phase+direction*i*Math.PI/60;
+      return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];
+    });
+  }
+  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry,buildCruise};
 })(typeof window==='undefined'?globalThis:window);
 
 </script><script>
@@ -647,6 +658,7 @@ function setup(){
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
       holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H]).map(([x,y])=>worldPoint(x,y))),
+      cruiseBounds:mode!=='watch'?worldBounds():null,
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8,
       ...(multi?{airCap,holdSlots,perOriginCap:airCap,groundCap:8,variedEntry:level>=11,entryBounds:worldBounds(),entryDirections:level<=10?1:level<=20?2:level<=30?4:level<=40?6:8}: {})});
   }
