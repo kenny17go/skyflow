@@ -98,6 +98,7 @@ function setup(){
     betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
       holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H]).map(([x,y])=>worldPoint(x,y))),
+      cruiseBounds:mode!=='watch'?worldBounds():null,
       interval:layouts[airport].interval,cap:mode==='career'?Math.min(6,2+Math.floor(level/8)):8,
       ...(multi?{airCap,holdSlots,perOriginCap:airCap,groundCap:8,variedEntry:level>=11,entryBounds:worldBounds(),entryDirections:level<=10?1:level<=20?2:level<=30?4:level<=40?6:8}: {})});
   }
