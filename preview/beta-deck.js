@@ -217,7 +217,8 @@ function appendPoint(ev){
   const previous=betaSnap;
   const a=trace.at(-1),dx=q[0]-a[0],dy=q[1]-a[1];
   const candidates=betaScene.runways.map((r,i)=>({i,d:Math.hypot(q[0]-r.entry[0],q[1]-r.entry[1])})).filter(v=>v.d<snapRadius(v.i)).sort((a,b)=>a.d-b.d);
-  betaSnap=candidates[0]?.i??-1;snap=betaSnap>=0;
+  const retained=previous>=0&&Math.hypot(raw[0]-betaScene.runways[previous].entry[0],raw[1]-betaScene.runways[previous].entry[1])<snapRadius(previous)*1.25;
+  betaSnap=retained&&(!candidates.length||candidates[0].i===previous||candidates[0].d+12>=Math.hypot(q[0]-betaScene.runways[previous].entry[0],q[1]-betaScene.runways[previous].entry[1]))?previous:candidates[0]?.i??-1;snap=betaSnap>=0;
   if(snap){if(Math.hypot(dx,dy)>4)trace.push(q);trace.push(betaScene.runways[betaSnap].entry);if(previous!==betaSnap){tone('snap');say('✓ 已吸附 '+betaScene.runways[betaSnap].id)}}
   else if(Math.hypot(dx,dy)>4)trace.push(q);
 }
