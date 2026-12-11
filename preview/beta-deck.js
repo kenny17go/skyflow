@@ -32,6 +32,7 @@ const legacyStart=$('start').onclick,legacyPointer={down:c.onpointerdown,move:c.
 function record(){
   try{return JSON.parse(localStorage.getItem('skyflowBetaRecords')||'{}')||{}}catch{return {}}
 }
+function careerFinished(){return Number(record()[50])>0||record()[50]===0}
 function checkMission(){
   if(mode!=='career'||ended||completed||dep<goal)return;
   const {special,featured}=mission(level);
@@ -56,6 +57,7 @@ function checkMission(){
     $('unlockPanel').showModal();
   }
   if(rewards.length)$('successQuestion').animate?.([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'scale(1)'}],650);
+  if(level===50){const option=Array.from($('stage').options).find(o=>o.value==='50');if(option)option.textContent='第 50 關 ✓ 生涯完成';}
   $('nextLevel').hidden=level===50;$('success').hidden=false;tone('dep');
 }
 function setup(){
@@ -177,7 +179,7 @@ function drawBeta(){
   g.restore();
 }
 $('stage').replaceChildren();
-for(let i=1;i<=readProgress();i++)$('stage').add(new Option('第 '+i+' 關',String(i)));
+for(let i=1;i<=readProgress();i++)$('stage').add(new Option('第 '+i+' 關'+(i===50&&careerFinished()?' ✓ 生涯完成':''),String(i)));
 $('stage').value=String(level);$('stage').onchange=()=>{level=Number($('stage').value);setup()};
 $('mode').onchange=setup;$('airport').onchange=setup;
 $('start').onclick=()=>{
