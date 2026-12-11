@@ -121,7 +121,7 @@ function stepBeta(dt){
     const featured=mission(level).featured;if(featured)$('levelBadge').textContent+='｜'+featured+(s.departedTypes.has(featured)?' ✓':' 待離場');}
   checkMission();
 }
-function routeColor(p){return p.spec[5]<=43?'#2789df':p.spec[5]<=46?'#e8b82f':'#ed652e'}
+function routeColor(p){return p.spec[5]<=40?'#2563eb':p.spec[5]<=43?'#06b6d4':p.spec[5]<=45?'#eab308':p.spec[5]<=47?'#f97316':'#ef4444'}
 function drawBeta(){
   g.save();g.fillStyle=layouts[airport].color||'#adc6ac';g.fillRect(0,0,c.width,H);g.translate(airMargin,0);g.textAlign='center';
   if(camera<1){g.fillStyle='#c2dce1';g.fillRect(0,0,W,H);g.strokeStyle='#ffffff40';g.lineWidth=1;for(let x=0;x<W;x+=80){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
