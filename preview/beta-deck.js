@@ -164,6 +164,7 @@ function drawBeta(){
   g.restore();
   const boxes=aircraft.map(p=>{const [x,y]=screenPoint(p.x,p.y);return {x:x-16*camera,y:y-16*camera,w:32*camera,h:32*camera}});
   const status={air:'盤旋',approach:'進場',landing:'降落',taxi:'滑行',ready:'待推出',push:'推出',backtrack:'回滑',takeoff:'起飛'};
+  for(const p of aircraft)p.labelBox=null;
   for(const p of aircraft){
     const [sx,sy]=screenPoint(p.x,p.y);if(sx<0||sx>W||sy<0||sy>H)continue;
     const state=p.state==='service'?'地勤 '+Math.ceil(p.service)+'s':status[p.state];
@@ -172,7 +173,8 @@ function drawBeta(){
     const w=Math.ceil(g.measureText(label).width)+20,h=20;
     const positions=[[0,-36],[0,36],[w/2+22,0],[-w/2-22,0],[0,-60],[0,60],[w/2+20,-32],[-w/2-20,32]];
     const candidates=positions.map(([dx,dy])=>({x:Math.max(1-airMargin,Math.min(W+airMargin-w-1,sx+dx-w/2)),y:Math.max(1,Math.min(H-h-1,sy+dy-h/2)),w,h}));
-    const b=candidates.find(c=>boxes.every(o=>c.x+c.w<o.x||o.x+o.w<c.x||c.y+c.h<o.y||o.y+o.h<c.y))||candidates[0];
+    const overlap=c=>boxes.reduce((sum,o)=>sum+Math.max(0,Math.min(c.x+c.w,o.x+o.w)-Math.max(c.x,o.x))*Math.max(0,Math.min(c.y+c.h,o.y+o.h)-Math.max(c.y,o.y)),0);
+    const b=candidates.reduce((best,c)=>overlap(c)<overlap(best)?c:best);
     const [bx,by]=worldPoint(b.x,b.y);p.labelBox={x:bx,y:by,w:b.w/camera,h:b.h/camera};boxes.push(b);line([[sx,sy],[b.x+b.w/2,b.y+b.h/2]],'#33505c88',1);
     rr(b.x,b.y,w,h,5,'#faffffed');rr(b.x+2,b.y+2,5,h-4,2,routeColor(p));g.fillStyle=p.state==='air'&&p.waitAlert?'#b91c1c':'#173e50';g.fillText(label,b.x+w/2+3,b.y+14);
   }
@@ -193,9 +195,11 @@ c.onpointerdown=ev=>{
   if(!betaScene)return legacyPointer.down(ev);
   if(!run||mode==='watch'||activePointer!==null||ev.isPrimary===false)return;
   const [x,y]=pos(ev);
-  const eligible=P.filter(p=>p.state==='air');
+  const eligible=P.filter(p=>{const [sx,sy]=screenPoint(p.x,p.y);return p.state==='air'&&sx>=0&&sx<=W&&sy>=0&&sy<=H;});
   const labelHit=eligible.filter(p=>{const b=p.labelBox;return b&&x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8}).sort((a,b)=>Math.hypot(x-a.labelBox.x-a.labelBox.w/2,y-a.labelBox.y-a.labelBox.h/2)-Math.hypot(x-b.labelBox.x-b.labelBox.w/2,y-b.labelBox.y-b.labelBox.h/2))[0];
-  const p=labelHit||eligible.sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+  const nearest=eligible.sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
+  const direct=nearest&&Math.hypot(x-nearest.x,y-nearest.y)<=18;
+  const p=direct?nearest:labelHit||nearest;
   const rect=c.getBoundingClientRect(), touchScale=previewScale();
   if(!p||(!labelHit&&Math.hypot(x-p.x,y-p.y)>Math.max(75,32/(touchScale*camera))))return;
   activePointer=ev.pointerId;sel=drag=p;trace=[[p.x,p.y]];snap=false;betaSnap=-1;c.setPointerCapture(ev.pointerId);
