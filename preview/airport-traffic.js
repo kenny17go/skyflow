@@ -176,7 +176,7 @@
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
-        case 'air':p.showManualRoute=false;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
+        case 'air':p.showManualRoute=p.request!=null&&p.showManualRoute;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
