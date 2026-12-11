@@ -55,7 +55,7 @@
     function availableHold(lane,air) {
       const rings=options.holdSlots?.[lane]??[options.holds[lane]];
       return rings.find(ring=>ring.length>=2 &&
-        !air.some(p=>p.ring===ring || distance([p.x,p.y],ring[0])<Math.max(95,options.spawnClearance??120)));
+        !air.some(p=>p.ring===ring || distance([p.x,p.y],ring[0])<Math.max(95,options.spawnClearance??120) || (options.auto&&p.state==='approach'&&[[p.x,p.y],...p.route].slice(1).some((v,i)=>ring.some((q,j)=>nearSegments([[p.x,p.y],...p.route][i],v,q,ring[(j+1)%ring.length]))))));
     }
     function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
