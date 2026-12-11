@@ -34,7 +34,7 @@
   function create(e, options={}) {
     const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
       owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
-      departedTypes:new Set(), departedLanes:new Set(), maxTraffic:0, overlap:false, parallel:false, maxDepartureWait:0};
+      departedTypes:new Set(), departedLanes:new Set(), maxTraffic:0, maxAirborne:0, overlap:false, parallel:false, maxDepartureWait:0};
     const blocks = new Map(), due=e.runways.map(()=>0);
     const paths=taxiBlocks(e.gates);
     let serial=0;
@@ -138,6 +138,7 @@
       sim.planes.forEach(p=>{if(p!==held)update(p,dt)});
       sim.planes=sim.planes.filter(p=>p.state!=='gone');
       sim.maxTraffic=Math.max(sim.maxTraffic,sim.planes.length);
+      sim.maxAirborne=Math.max(sim.maxAirborne,sim.planes.filter(airborne).length);
       sim.warning=false;
       for(let i=0;i<sim.planes.length;i++) for(const q of sim.planes.slice(i+1)){
         const p=sim.planes[i];if(airborne(p)!==airborne(q))continue;
