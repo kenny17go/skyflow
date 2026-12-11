@@ -215,7 +215,7 @@
     const [l,t,r,b]=bounds,cx=(l+r)/2,cy=(t+b)/2;
     const rx=(r-l)/2-32,ry=(b-t)/2-32;
     const phase=-Math.PI/2+((id-1)%Math.max(1,directions))*2*Math.PI/Math.max(1,directions);
-    const direction=id%2?1:-1;
+    const direction=1;
     return Array.from({length:120},(_,i)=>{
       const a=phase+direction*i*Math.PI/60;
       return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];
