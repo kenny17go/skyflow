@@ -77,6 +77,17 @@
           sim.maxDepartureWait=Math.max(sim.maxDepartureWait,sim.time-p.request);
           move(p,'push',p.r.push);
         } else {
+          // Optional automatic approach spacing; manual routes retain collision risk.
+          if(options.airCap&&options.auto){
+            const start=[p.x,p.y],end=e.runways[lane].entry;
+            const conflict=sim.planes.some(q=>{
+              if(q===p||!airborne(q))return false;
+              const path=[[q.x,q.y],...q.route];
+              if(q.state==='air'&&q.ring)path.push(...q.ring,q.ring[0]);
+              return path.slice(1).some((v,i)=>nearSegments(start,end,path[i],v));
+            });
+            if(conflict)continue;
+          }
           const gate=e.gates.findIndex((g,i)=>g.lane===lane&&sim.stands[i]===null&&reserve(p,i));
           if(gate<0) continue;
           p.i=gate;p.r=e.routes(gate);sim.stands[gate]=p.id;
