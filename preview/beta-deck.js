@@ -64,8 +64,7 @@ function setup(){
   if(mode==='career')$('airport').value=mission(level).airport;
   airport=$('airport').value;
   if(airport==='TSA')camera=1;
-  if(airport==='MLE')camera=mode==='career'?1-(level-6)/16:.75;
-  if(airport==='TPE')camera=mode==='career'?1.18-.02*Math.min(9,Math.max(0,level-11)):1;
+  if(airport==='MLE'&&mode!=='career')camera=.75;
   if(airport==='SIN'&&!sinArt.getAttribute('src'))sinArt.src='assets/SIN.webp';
   if(airport==='HKG'&&!hkgArt.getAttribute('src'))hkgArt.src='assets/HKG.webp';
   if(airport==='HND'&&!hndArt.getAttribute('src'))hndArt.src='assets/HND.webp';
