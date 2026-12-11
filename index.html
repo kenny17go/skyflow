@@ -446,7 +446,7 @@ root.SkyFlowRoutes={build};
       if(p.state==='taxi'&&sim.owners[p.lane]===p.id&&distance([p.x,p.y],r.exit)>40)releaseRunway(p);
       if(!finished)return;
       switch(p.state){
-        case 'air':p.showManualRoute=p.request!=null&&p.showManualRoute;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
+        case 'air':p.showManualRoute=false;p.route=(p.cruise??p.ring).slice();if(p.manualPending){p.custom=[];p.manualPending=false;}break;
         case 'approach':move(p,'landing',p.r.landing);break;
         case 'landing':sim.arrivals++;move(p,'taxi',p.r.taxi);break;
         case 'taxi':release(p);p.state='service';p.service=p.spec[6];break;
@@ -758,7 +758,7 @@ function drawBeta(){
   if(trace.length>1){const visible=smooth(trace);line(visible,'#fff',8);line(visible,drag?routeColor(drag):'#26c8dd',4);}
   const aircraft=betaTraffic.planes;
   for(const p of aircraft){
-    if(p!==drag&&['air','approach'].includes(p.state)&&(p.showManualRoute||p.manualPending)){const path=[[p.x,p.y],...p.route];if(p.state==='air'&&p.request!=null)path.push(betaScene.runways[p.lane].entry);line(path,'#fff',7);line(path,routeColor(p),4);}
+    if(p!==drag&&['air','approach'].includes(p.state)&&(p.showManualRoute||p.manualPending||(p.state==='approach'&&mode!=='watch'))){const path=[[p.x,p.y],...p.route];if(p.state==='air'&&p.request!=null)path.push(betaScene.runways[p.lane].entry);line(path,'#fff',7);line(path,routeColor(p),4);}
     if((p===sel&&p.state==='air')||['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)){g.beginPath();g.arc(p.x,p.y,['air','approach'].includes(p.state)?34:24,0,Math.PI*2);g.strokeStyle='#ffe188';g.lineWidth=2.5;g.stroke();}
     const air=['air','approach'].includes(p.state),scale=air?Math.min(.92,.92/p.spec[1]):.45/Math.sqrt(p.spec[1]);
     g.save();g.translate(p.x,p.y);g.scale(scale,scale);g.translate(-p.x,-p.y);const heading=p.a;
@@ -848,7 +848,7 @@ c.onpointerup=ev=>{
 };
 c.onpointercancel=ev=>{if(betaScene&&ev.pointerId!==activePointer)return;activePointer=null;drag=null;trace=[];snap=false;betaSnap=-1};
 c.onlostpointercapture=ev=>{if(betaScene&&ev.pointerId===activePointer)c.onpointercancel(ev)};
-$('clear').onclick=()=>{if(mode==='watch'||!sel||sel.state!=='air')return;sel.route=[];sel.showManualRoute=false;sel.land=false;sel.request=null;sel.custom=[]};
+$('clear').onclick=()=>{if(mode==='watch'||!sel||sel.state!=='air')return;sel.route=[];sel.showManualRoute=false;sel.land=false;sel.request=null;sel.custom=[];sel.manualPending=false};
 $('retry').onclick=()=>{
   try{sessionStorage.setItem('skyflowPreviewLevelReplay',String(level));sessionStorage.setItem('skyflowBetaRetry',JSON.stringify({airport,mode}))}catch{}
   location.reload();
