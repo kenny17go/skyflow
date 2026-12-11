@@ -31,6 +31,22 @@
     }
     return paths;
   }
+  // Round polyline corners without moving the final destination.
+  function roundRoute(start,points,radius=40){
+    const path=[start,...points].filter((p,i,a)=>!i||distance(p,a[i-1])>.01);
+    const out=[];
+    for(let i=1;i<path.length-1;i++){
+      const a=path[i-1],b=path[i],c=path[i+1],u=distance(a,b),v=distance(b,c);
+      const cut=Math.min(radius,u*.45,v*.45);
+      const p=[b[0]+(a[0]-b[0])*cut/u,b[1]+(a[1]-b[1])*cut/u];
+      const q=[b[0]+(c[0]-b[0])*cut/v,b[1]+(c[1]-b[1])*cut/v];
+      out.push(p);
+      for(let j=1;j<=12;j++){const t=j/12,k=1-t;out.push([k*k*p[0]+2*k*t*b[0]+t*t*q[0],k*k*p[1]+2*k*t*b[1]+t*t*q[1]])}
+    }
+    if(path.length>1)out.push(path.at(-1));
+    return out;
+  }
+  function turnSize(type){return ({ATR72:24,E190:32,A320:40,B737:40,A321neo:44,A330:52,B777:56,B787:52,A350:56,A380:70,'B747-8':70,B777F:64})[type]??40}
   function create(e, options={}) {
     const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
       owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
@@ -98,7 +114,8 @@
           if(gate<0) continue;
           p.i=gate;p.r=e.routes(gate);sim.stands[gate]=p.id;
           sim.overlap ||= sim.planes.some(q=>q.lane===lane&&q.state==='service');
-          move(p,'approach',[...(p.manualPending?p.route:p.custom),p.r.landing[0]]);p.manualPending=false;
+          const approach=[...(p.manualPending?p.route:p.custom),p.r.landing[0]];
+          move(p,'approach',options.cruiseBounds&&!options.auto?roundRoute([p.x,p.y],approach,turnSize(p.type)):approach);p.manualPending=false;
         }
         p.request=null;sim.owners[lane]=p.id;return;
       }
@@ -107,9 +124,10 @@
       if(p.state!=='air'||!e.runways[lane]) return false;
       p.lane=lane;p.custom=points.slice();p.request=sim.time;
       // Follow the drawn approach while queued, stopping short of the runway.
-      if(points.length){const entry=e.runways[lane].entry;const safe=points.filter(q=>distance(q,entry)>95);p.route=safe.slice();p.custom=p.route.slice();p.manualPending=true;}
+      if(points.length){const entry=e.runways[lane].entry;const safe=points.filter(q=>distance(q,entry)>95);p.route=options.cruiseBounds?roundRoute([p.x,p.y],safe,turnSize(p.type)):safe.slice();p.custom=p.route.slice();p.manualPending=true;}
       return true;
     };
+    sim.redirect=(p,points)=>{if(p.state!=='air')return false;p.route=options.cruiseBounds?roundRoute([p.x,p.y],points,turnSize(p.type)):points.slice();p.request=null;p.custom=[];p.manualPending=false;return true;};
     function update(p,dt) {
       const r=e.runways[p.lane];
       if(p.state==='ready') return;
@@ -222,5 +240,5 @@
       return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];
     });
   }
-  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry,buildCruise};
+  root.SkyFlowTraffic={create,buildHoldSlots,boundaryEntry,buildCruise,roundRoute,turnSize};
 })(typeof window==='undefined'?globalThis:window);
