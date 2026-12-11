@@ -53,7 +53,9 @@
       sim.clear[p.lane]=sim.time+(p.spec[6]>=15?5:3);
     }
     function availableHold(lane,air) {
-      const rings=options.holdSlots?.[lane]??[options.holds[lane]];
+      const source=options.holdSlots?.[lane]??[options.holds[lane]];
+      const offset=options.variedEntry&&source.length?serial%source.length:0;
+      const rings=source.slice(offset).concat(source.slice(0,offset));
       return rings.find(ring=>ring.length>=2 &&
         !air.some(p=>p.ring===ring || distance([p.x,p.y],ring[0])<Math.max(95,options.spawnClearance??120) || (options.auto&&p.state==='approach'&&[[p.x,p.y],...p.route].slice(1).some((v,i)=>ring.some((q,j)=>nearSegments([[p.x,p.y],...p.route][i],v,q,ring[(j+1)%ring.length]))))));
     }
@@ -61,7 +63,7 @@
       const id=++serial;
       const spec=options.fleet[(id-1)%options.fleet.length];
       const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
-        x:ring[0][0],y:ring[0][1],a:0,route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
+        x:ring[0][0],y:ring[0][1],a:Math.atan2(ring[1][1]-ring[0][1],ring[1][0]-ring[0][0]),route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
         ring,custom:[],service:0};
       sim.planes.push(p);
       due[lane]=sim.time+options.interval;
@@ -176,7 +178,7 @@
     return sim;
   }
   // Independent holding cells in visible world bounds; no airport art changes.
-  function buildHoldSlots(bounds,laneCount,target,{radius=55,gap=75,margin=35}={}){
+  function buildHoldSlots(bounds,laneCount,target,{radius=55,gap=75,margin=35,entryAngles=1}={}){
     const [left,top,right,bottom]=bounds;
     if(!bounds.every(Number.isFinite)||right<=left||bottom<=top||
        !Number.isInteger(laneCount)||laneCount<1||!Number.isInteger(target)||target<0||
@@ -192,7 +194,7 @@
         const x=(left+right)/2+(col-(cols-1)/2)*pitch;
         const y=(top+bottom)/2+(row-(rows-1)/2)*pitch;
         const ring=Array.from({length:12},(_,i)=>{
-          const angle=i*Math.PI/6;
+          const angle=(i+(count%Math.max(1,entryAngles))*Math.floor(12/Math.max(1,entryAngles)))*Math.PI/6;
           return [x+radius*Math.cos(angle),y+radius*Math.sin(angle)];
         });
         slots[count%laneCount].push(ring);count++;
