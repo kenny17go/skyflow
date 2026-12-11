@@ -121,7 +121,7 @@
       if(sim.owners[lane]!==null||sim.time<sim.clear[lane]) return;
       if(options.sharedRunwayTaxi&&sim.planes.some(p=>['approach','landing','taxi','push','backtrack','takeoff'].includes(p.state)))return;
       const queue=sim.planes.filter(p=>p!==held&&p.lane===lane&&p.request!==null&&['air','ready'].includes(p.state))
-        .sort((a,b)=>a.request-b.request||a.id-b.id);
+        .sort((a,b)=>{const urgency=p=>p.state==='air'&&p.waitLimit&&p.waitLimit-(sim.time-p.waitSince)<=p.waitLimit*.1?0:1;return urgency(a)-urgency(b)||a.request-b.request||a.id-b.id;});
       for(const p of queue) {
         if(p.state==='ready') {
           if(!reserve(p,p.i)) continue;
