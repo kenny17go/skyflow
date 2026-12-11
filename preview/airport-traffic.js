@@ -52,10 +52,15 @@
       sim.owners[p.lane]=null;
       sim.clear[p.lane]=sim.time+(p.spec[6]>=15?5:3);
     }
-    function spawn(lane) {
+    function availableHold(lane,air) {
+      const rings=options.holdSlots?.[lane]??[options.holds[lane]];
+      return rings.find(ring=>ring.length>=2 &&
+        !air.some(p=>p.ring===ring || distance([p.x,p.y],ring[0])<Math.max(95,options.spawnClearance??120)));
+    }
+    function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
       const spec=options.fleet[(id-1)%options.fleet.length];
-      const ring=options.holds[lane], p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
+      const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
         x:ring[0][0],y:ring[0][1],a:0,route:ring.slice(1),state:'air',request:options.auto?sim.time:null,
         ring,custom:[],service:0};
       sim.planes.push(p);
@@ -127,11 +132,10 @@
           return;
         }
         const ground=sim.planes.length-air.length;
-        const entry=options.holds[lane][0];
         if(air.length>=options.airCap||ground>=(options.groundCap??options.cap))return;
-        if(air.some(p=>distance([p.x,p.y],entry)<Math.max(95,options.spawnClearance??120)))return;
         if(air.filter(p=>p.origin===lane).length>=(options.perOriginCap??1))return;
-        spawn(lane);
+        const ring=availableHold(lane,air);
+        if(ring)spawn(lane,ring);
       });
       if(options.sharedRunwayTaxi){
         // The shared corridor serves the oldest pending runway request first.
