@@ -357,6 +357,7 @@ root.SkyFlowRoutes={build};
     }
     function spawn(lane,ring=options.holds[lane]) {
       const id=++serial;
+      if(options.auto&&options.smoothWatch){const closed=roundRoute(ring.at(-1),[...ring,ring[0]],24);ring=closed.slice(0,-1);}
       const spec=options.fleet[(id-1)%options.fleet.length];
       const cruise=options.cruiseBounds&&!options.auto?buildCruise(options.cruiseBounds,id,options.entryDirections??8,spec[0]):null;
       const entry=cruise?cruise[0]:options.entryBounds&&!options.auto?boundaryEntry(options.entryBounds,ring[0],id,options.entryDirections??1):null;
@@ -696,7 +697,7 @@ function setup(){
     const multi=mode==='career'&&level>=6;
     const airCap=level<=10?3+(level>=9?1:0):level<=20?4+(level>=16?1:0):level<=30?5+(level>=26?1:0):level<=40?6+Math.floor((level-31)/4):level<=45?8+(level>=44?1:0):9+(level>=48?1:0);
     const holdSlots=multi?SkyFlowTraffic.buildHoldSlots(worldBounds(),betaScene.runways.length,airCap,{radius:level>=46?75:55,entryAngles:level<=10?1:level<=20?2:level<=30?3:level<=40?4:6}):null;
-    betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',sharedRunwayTaxi:airport==='SIN',
+    betaTraffic=SkyFlowTraffic.create(betaScene,{auto:mode==='watch',smoothWatch:mode==='watch',sharedRunwayTaxi:airport==='SIN',
       fleet:roster.map(t=>fleet.find(f=>f[0]===t)),
       holds:(airport!=='TSA'&&mode==='free'?[[[.12,.12],[.28,.08],[.55,.08],[.78,.09],[.88,.16],[.70,.22],[.40,.24],[.19,.21]],[[.12,.89],[.28,.82],[.55,.76],[.78,.73],[.88,.82],[.76,.90],[.45,.92],[.23,.93]]]:data.holds).map(r=>r.map(([x,y])=>[x*W+(airport!=='TSA'&&mode==='free'?(x-.5)*2*airMargin:0),y*H]).map(([x,y])=>worldPoint(x,y))),
       cruiseBounds:mode!=='watch'?worldBounds():null,
