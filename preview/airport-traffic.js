@@ -58,7 +58,7 @@
     return route;
   }
   function create(e, options={}) {
-    const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, warning:false,
+    const sim = {time:0, planes:[], arrivals:0, departures:0, collision:null, timeout:null, warning:false,
       owners:e.runways.map(()=>null), clear:e.runways.map(()=>0), stands:e.gates.map(()=>null),
       departedTypes:new Set(), departedLanes:new Set(), maxTraffic:0, maxAirborne:0, overlap:false, parallel:false, maxDepartureWait:0};
     const blocks = new Map(), due=e.runways.map(()=>0);
@@ -94,7 +94,7 @@
       if(entry&&sim.planes.some(p=>airborne(p)&&distance([p.x,p.y],entry)<120)){serial--;return;}
       const p={id,lane,origin:lane,i:null,spec,type:spec[0],name:'SF'+String(id).padStart(3,'0'),
         x:start[0],y:start[1],a:Math.atan2(next[1]-start[1],next[0]-start[0]),route:cruise?cruise.slice(1):entry?ring.slice():ring.slice(1),state:'air',request:options.auto?sim.time:null,
-        ring,cruise,custom:[],service:0};
+        ring,cruise,custom:[],service:0,waitSince:sim.time,waitLimit:options.holdLimit&&cruise?options.holdLimit*cruise.reduce((sum,q,i)=>sum+distance(q,cruise[(i+1)%cruise.length]),0)/spec[5]:null};
       sim.planes.push(p);
       due[lane]=sim.time+options.interval;
     }
@@ -167,7 +167,7 @@
       }
     }
     sim.step=(dt,held=null)=>{
-      if(sim.collision)return;
+      if(sim.collision||sim.timeout)return;
       sim.time+=dt;
       e.runways.forEach((_,lane)=>{
         if(sim.time<due[lane])return;
@@ -194,6 +194,7 @@
       }else{
         e.runways.forEach((_,lane)=>dispatch(lane,held));
       }
+      for(const p of sim.planes){if(p.state!=='air'||!p.waitLimit)continue;p.waitRemaining=Math.max(0,p.waitLimit-(sim.time-p.waitSince));if(p.waitRemaining<=0){sim.timeout={id:p.id,name:p.name,type:p.type};return;}}
       sim.parallel ||= sim.owners.filter(x=>x!==null).length>1;
       sim.planes.forEach(p=>{if(p!==held)update(p,dt)});
       sim.planes=sim.planes.filter(p=>p.state!=='gone');
