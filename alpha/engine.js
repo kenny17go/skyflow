@@ -72,10 +72,36 @@ function copy(p){return {...p,route:p.route.slice()}}
 function previewPath(p,route=p.route,lane=p.lane){
  const sim={...p,route:route.slice(),lane},out=[{x:p.x,y:p.y}];
  for(let n=0;n<4500&&sim.route.length;n++){
-  if(arrival(sim)){out.push({x:sim.x,y:sim.y});out.captureIndex=out.length-1;out.push(...landingCurve(sim,RUNWAYS[lane]).slice(0,-1));break}
+  if(arrival(sim)){
+   // The visible route stops at the gate. Landing alignment is simulation-only.
+   if(dist(out.at(-1),sim)>.001)out.push({x:sim.x,y:sim.y});
+   out.captureIndex=out.length-1;
+   const entry=RUNWAYS[lane].entry;
+   if(dist(out.at(-1),entry)>.001)out.push({...entry});
+   else out[out.length-1]={...entry};
+   break
+  }
   advance(sim,1/60);if(n%8===0||!sim.route.length)out.push({x:sim.x,y:sim.y});
  }
  return out
+}
+// Remove the stale first segment of a cached preview as the aircraft moves.
+function visibleTrace(p,path){
+ if(path.length<2)return [];
+ let best=0,nearest=Infinity;
+ for(let i=0;i<Math.min(path.length-1,6);i++){
+  const a=path[i],b=path[i+1],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+  const u=len?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/len,0,1):0;
+  const d=Math.hypot(p.x-a.x-u*dx,p.y-a.y-u*dy);
+  if(d<nearest-1e-6){nearest=d;best=i}
+ }
+ return [{x:p.x,y:p.y},...path.slice(best+1)];
+}
+// Label coordinates are screen-oriented even when the world rotates.
+function labelBox(x,y,w,h,portrait,pad=3){
+ const sw=portrait?H:W,sh=portrait?W:H;
+ const cx=clamp(x,w/2+pad,sw-w/2-pad),cy=clamp(y,h/2+pad,sh-h/2-pad);
+ return {x:cx,y:cy,left:cx-w/2-pad,right:cx+w/2+pad,top:cy-h/2-pad,bottom:cy+h/2+pad};
 }
 function forecast(planes,seconds=4,runways=[0,0]){
  const busy=runways.slice(),sim=planes.filter(p=>p.state==='air').map(copy),risks=new Map(),dt=1/60;
@@ -99,5 +125,5 @@ class Game{
  this.planes=this.planes.filter(p=>{if(p.state==='landing'&&p.remaining<=0){this.score++;this.events.push('landed');return false}return true});
  }
 }
-const API={W,H,RUNWAYS,TYPES,Game,dist,angle,wrap,clamp,smooth,magnetState,touchPoint,updateGesture,routeFor,previewPath,landingCurve,captureRadius,forecast,advance,arrival};if(typeof module!=='undefined')module.exports=API;else root.Sky=API;
+const API={W,H,RUNWAYS,TYPES,Game,dist,angle,wrap,clamp,smooth,magnetState,touchPoint,updateGesture,routeFor,previewPath,visibleTrace,labelBox,landingCurve,captureRadius,forecast,advance,arrival};if(typeof module!=='undefined')module.exports=API;else root.Sky=API;
 })(typeof window!=='undefined'?window:globalThis);

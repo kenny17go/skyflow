@@ -63,3 +63,27 @@ let bad=makeDrag({x:500,y:400});updateGesture(bad,point(1,0),scale,TYPES[0]);ass
 assert.equal(touchGame.planes[0].lane,0,'invalid target preserves previous route');
 let trace=S.previewPath(touchGame.planes[0]);assert(Number.isInteger(trace.captureIndex));assert(S.dist(trace[trace.captureIndex],RUNWAYS[0].entry)<=S.captureRadius(touchGame.planes[0])+1);
 console.log('PASS: CSS-pixel magnet across 5 scales, both orientations, both runways, mouse/touch thresholds, jitter, unlock, hysteresis release, invalid runway and connected trace');
+// Alpha.4: preview ends at the exact gate and never includes landing roll.
+for(let i=0;i<300;i++){
+ const type=TYPES[i%3],lane=type.runways[i%type.runways.length],r=RUNWAYS[lane];
+ const p=make(type,40+rng()*920,40+rng()*540,rng()*Math.PI*2);
+ const route=routeFor(p,[r.entry],lane),path=S.previewPath(p,route,lane);
+ assert(Number.isInteger(path.captureIndex),'trace reaches capture '+i);
+ assert.deepEqual(path.at(-1),r.entry);
+ assert(path.length<=path.captureIndex+2,'no landing rollout in preview');
+ assert(path.every(q=>q.x>=0&&q.x<=S.W&&q.y>=0&&q.y<=S.H));
+ const sim={...p,route:route.slice(),lane};let n=0;
+ while(!S.arrival(sim)&&n++<4500)S.advance(sim,1/60);
+ assert(S.arrival(sim));assert(S.dist(sim,path[path.captureIndex])<1e-6);
+ assert.deepEqual(S.visibleTrace(p,path).at(-1),r.entry);
+}
+const moving=S.visibleTrace({x:8,y:0},[{x:0,y:0},{x:4,y:0},{x:9,y:0},{x:20,y:0}]);
+assert.deepEqual(moving,[{x:8,y:0},{x:9,y:0},{x:20,y:0}]);
+for(const portrait of [false,true])for(const scale of [.34,.55,1,1.33]){
+ const w=portrait?S.H:S.W,h=portrait?S.W:S.H;
+ for(const x of [0,w/2,w])for(const y of [0,h/2,h]){
+  const b=S.labelBox(x,y,80/scale,13/scale,portrait,3/scale);
+  assert(b.left>=-1e-8&&b.right<=w+1e-8&&b.top>=-1e-8&&b.bottom<=h+1e-8);
+ }
+}
+console.log('PASS: 300 exact gate endpoints, no landing-roll overlay, actual capture agreement, stale trace trimming and safe labels in both orientations');
