@@ -31,3 +31,35 @@ let busy=new Game();busy.next=Infinity;busy.runway=[4,0];busy.planes=[make(TYPES
 for(let i=0;i<120&&!busy.events.includes('goaround');i++)busy.step(1/60);
 assert(busy.events.includes('goaround'));assert.equal(busy.planes[0].state,'air');assert.equal(busy.planes[0].lane,null);
 console.log('PASS: no fixed upstream point, both-direction preview/landing, two-plane reroute and occupied runway go-around');
+// Pointer magnet contract: measured CSS pixels rather than device or world pixels.
+const {magnetState,touchPoint,updateGesture}=S;
+for(const scale of [.34,.6,.85,1.33,2])for(const lane of [0,1]){
+ const r=RUNWAYS[lane],t=TYPES[1],q=px=>({x:r.entry.x+px/scale,y:r.entry.y});
+ assert.equal(magnetState(q(42),scale,t,-1,'touch').lane,lane);
+ assert.equal(magnetState(q(44),scale,t,-1,'touch').lane,-1);
+ assert.equal(magnetState(q(57),scale,t,lane,'touch').lane,lane);
+ assert.equal(magnetState(q(63),scale,t,lane,'touch').lane,-1);
+ assert.equal(magnetState(q(37),scale,t,-1,'mouse').lane,lane);
+ assert.equal(magnetState(q(39),scale,t,-1,'mouse').lane,-1);
+ assert.equal(magnetState(q(53),scale,t,lane,'mouse').lane,lane);
+}
+for(const portrait of [false,true])for(const r of RUNWAYS){
+ const u=portrait?1-r.entry.y/S.H:r.entry.x/S.W,v=portrait?r.entry.x/S.W:r.entry.y/S.H;
+ const q=touchPoint(u,v,portrait);assert(S.dist(q,r.entry)<1e-8);
+}
+// Full synthetic touch sequence: acquire, jitter, release, re-acquire,
+// release inside the hysteresis zone; an incompatible target never locks.
+const point=(lane,dx,dy=0)=>({x:RUNWAYS[lane].entry.x+dx,y:RUNWAYS[lane].entry.y+dy});
+const makeDrag=q=>({points:[q],tip:q,rawTip:q,snap:-1,blocked:-1,revision:0,moved:false,pointerType:'touch'});
+let d=makeDrag({x:90,y:180}),scale=.6;
+updateGesture(d,{x:150,y:190},scale,TYPES[0]);let len=d.points.length;
+assert(updateGesture(d,point(0,-65),scale,TYPES[0]).acquired);assert.equal(d.snap,0);assert.deepEqual(d.tip,RUNWAYS[0].entry);
+for(const dx of [-85,-95,-80]){updateGesture(d,point(0,dx),scale,TYPES[0]);assert.equal(d.snap,0);assert.equal(d.points.length,len);assert.deepEqual(d.tip,RUNWAYS[0].entry)}
+assert(updateGesture(d,point(0,-110),scale,TYPES[0]).released);assert.equal(d.snap,-1);
+assert(updateGesture(d,point(0,-65),scale,TYPES[0]).acquired);
+updateGesture(d,point(0,-95),scale,TYPES[0]);assert.equal(d.snap,0);
+const touchGame=new Game();touchGame.next=Infinity;touchGame.planes=[make(TYPES[0],90,180,0,10)];assert(touchGame.assign(10,[...d.points.slice(1),d.tip],d.snap));assert.deepEqual(touchGame.planes[0].route.at(-1),RUNWAYS[0].entry);
+let bad=makeDrag({x:500,y:400});updateGesture(bad,point(1,0),scale,TYPES[0]);assert.equal(bad.snap,-1);assert.equal(bad.blocked,1);
+assert.equal(touchGame.planes[0].lane,0,'invalid target preserves previous route');
+let trace=S.previewPath(touchGame.planes[0]);assert(Number.isInteger(trace.captureIndex));assert(S.dist(trace[trace.captureIndex],RUNWAYS[0].entry)<=S.captureRadius(touchGame.planes[0])+1);
+console.log('PASS: CSS-pixel magnet across 5 scales, both orientations, both runways, mouse/touch thresholds, jitter, unlock, hysteresis release, invalid runway and connected trace');

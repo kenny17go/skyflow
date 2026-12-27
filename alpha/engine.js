@@ -4,6 +4,26 @@
 const W=1000,H=620,TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const RUNWAYS=[{id:'A',entry:{x:325,y:220},end:{x:785,y:220},approach:{x:215,y:220},heading:0,color:'#f9c875'},{id:'B',entry:{x:675,y:425},end:{x:215,y:425},approach:{x:785,y:425},heading:Math.PI,color:'#e9a5cb'}];
 const TYPES=[{name:'JET',speed:53,turn:1.7,radius:11,color:'#f9c875',runways:[0]},{name:'REG',speed:43,turn:2.15,radius:10,color:'#85d9e8',runways:[0,1]},{name:'PROP',speed:32,turn:2.6,radius:9,color:'#e9a5cb',runways:[1]}];
+// Pixel-based magnet with separate acquire/release thresholds. The caller
+// freezes hand-drawn waypoints while locked so small finger motion cannot
+// create extra loops. Invalid runways never capture a compatible plane.
+function magnetState(q,scale,type,previous=-1,pointerType='touch'){
+ const enter=pointerType==='mouse'?38:43,exit=pointerType==='mouse'?55:62;
+ const d=i=>dist(q,RUNWAYS[i].entry)*scale;
+ if(previous>=0&&type.runways.includes(previous)&&d(previous)<=exit)return {lane:previous,blocked:-1};
+ const near=RUNWAYS.map((_,i)=>({i,d:d(i)})).filter(x=>x.d<=enter).sort((a,b)=>a.d-b.d)[0];
+ return !near?{lane:-1,blocked:-1}:type.runways.includes(near.i)?{lane:near.i,blocked:-1}:{lane:-1,blocked:near.i};
+}
+function touchPoint(u,v,portrait){return portrait?{x:clamp(v*W,12,W-12),y:clamp((1-u)*H,12,H-12)}:{x:clamp(u*W,12,W-12),y:clamp(v*H,12,H-12)}}
+function updateGesture(d,q,scale,type){
+ const next=magnetState(q,scale,type,d.snap,d.pointerType),old=d.snap;
+ d.rawTip=q;d.snap=next.lane;d.blocked=next.blocked;d.revision++;
+ d.tip=d.snap>=0?{...RUNWAYS[d.snap].entry}:q;
+ // Do not sample finger jitter around a target, or insert a gate on unsnap.
+ if(d.snap<0&&dist(q,d.points.at(-1))>7&&d.points.length<395)d.points.push(q);
+ d.moved=d.moved||dist(q,d.points[0])*scale>=6;
+ return {acquired:d.snap>=0&&d.snap!==old,released:old>=0&&d.snap!==old};
+}
 function smooth(points){let a=points;for(let k=0;k<2;k++){let b=[a[0]];for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i];b.push({x:.75*p.x+.25*q.x,y:.75*p.y+.25*q.y},{x:.25*p.x+.75*q.x,y:.25*p.y+.75*q.y})}b.push(a.at(-1));a=b}let out=[a[0]];for(let p of a.slice(1))if(dist(p,out.at(-1))>=5)out.push(p);if(dist(out.at(-1),a.at(-1))>.01)out.push(a.at(-1));return out}
 // The player owns the route: snap only the endpoint, never insert approach fixes.
 function routeFor(p,points,lane=null){
@@ -52,7 +72,7 @@ function copy(p){return {...p,route:p.route.slice()}}
 function previewPath(p,route=p.route,lane=p.lane){
  const sim={...p,route:route.slice(),lane},out=[{x:p.x,y:p.y}];
  for(let n=0;n<4500&&sim.route.length;n++){
-  if(arrival(sim)){out.push({x:sim.x,y:sim.y},...landingCurve(sim,RUNWAYS[lane]).slice(0,-1));break}
+  if(arrival(sim)){out.push({x:sim.x,y:sim.y});out.captureIndex=out.length-1;out.push(...landingCurve(sim,RUNWAYS[lane]).slice(0,-1));break}
   advance(sim,1/60);if(n%8===0||!sim.route.length)out.push({x:sim.x,y:sim.y});
  }
  return out
@@ -79,5 +99,5 @@ class Game{
  this.planes=this.planes.filter(p=>{if(p.state==='landing'&&p.remaining<=0){this.score++;this.events.push('landed');return false}return true});
  }
 }
-const API={W,H,RUNWAYS,TYPES,Game,dist,angle,wrap,clamp,smooth,routeFor,previewPath,landingCurve,captureRadius,forecast,advance,arrival};if(typeof module!=='undefined')module.exports=API;else root.Sky=API;
+const API={W,H,RUNWAYS,TYPES,Game,dist,angle,wrap,clamp,smooth,magnetState,touchPoint,updateGesture,routeFor,previewPath,landingCurve,captureRadius,forecast,advance,arrival};if(typeof module!=='undefined')module.exports=API;else root.Sky=API;
 })(typeof window!=='undefined'?window:globalThis);
