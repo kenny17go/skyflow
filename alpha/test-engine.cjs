@@ -8,3 +8,26 @@ let h=new Game();h.time=180;assert(h.interval()<new Game().interval());console.l
 let seed=20261227;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 for(let i=0;i<300;i++){let g=new Game(rng);g.next=Infinity;let type=TYPES[i%3],lane=type.runways[i%type.runways.length];g.planes=[make(type,40+rng()*920,40+rng()*540,rng()*2*Math.PI)];assert(g.assign(1,[RUNWAYS[lane].entry],lane));for(let n=0;n<3600&&!g.score;n++)g.step(1/60);assert.equal(g.score,1,'random approach '+i)}
 console.log('PASS: 300 seeded direct approaches from randomized position and heading');
+// Regression: the reported approach from the wrong side must never receive a fixed upstream fix.
+for(const lane of [0,1]){
+ const r=RUNWAYS[lane],t=TYPES[1],dir=lane===0?1:-1;
+ const p=make(t,r.entry.x+dir*220,r.entry.y-120,lane===0?Math.PI:0);
+ const hand=[{x:r.entry.x+dir*110,y:r.entry.y-70},{x:r.entry.x+dir*40,y:r.entry.y-18},r.entry];
+ const route=routeFor(p,hand,lane);assert.deepEqual(route.at(-1),r.entry);
+ assert(route.every(q=>(q.x-r.entry.x)*dir>=-0.001),'no forced upstream waypoint');
+ const before=JSON.stringify(p),path=S.previewPath(p,route,lane);assert.equal(JSON.stringify(p),before);
+ assert(path.some(q=>S.dist(q,r.entry)<S.captureRadius(p)+5),'preview reaches local capture');
+ let g=new Game();g.next=Infinity;g.planes=[p];assert(g.assign(p.id,hand,lane));
+ let n=0;while(!g.score&&n++<3600)g.step(1/60);assert.equal(g.score,1);
+}
+let multi=new Game();multi.next=Infinity;
+multi.planes=[make(TYPES[0],75,120,0,1),make(TYPES[2],900,540,Math.PI,2)];
+assert(multi.assign(1,[{x:170,y:130},RUNWAYS[0].entry],0));assert(multi.assign(2,[{x:830,y:510},RUNWAYS[1].entry],1));
+for(let i=0;i<60;i++)multi.step(1/60);
+assert(multi.assign(1,[{x:210,y:145},RUNWAYS[0].entry],0));assert(multi.assign(2,[{x:800,y:495},RUNWAYS[1].entry],1));
+for(let i=0;i<2400&&multi.score<2;i++)multi.step(1/60);
+assert.equal(multi.score,2);assert.equal(multi.ended,false);
+let busy=new Game();busy.next=Infinity;busy.runway=[4,0];busy.planes=[make(TYPES[0],270,220,0,9)];busy.assign(9,[RUNWAYS[0].entry],0);
+for(let i=0;i<120&&!busy.events.includes('goaround');i++)busy.step(1/60);
+assert(busy.events.includes('goaround'));assert.equal(busy.planes[0].state,'air');assert.equal(busy.planes[0].lane,null);
+console.log('PASS: no fixed upstream point, both-direction preview/landing, two-plane reroute and occupied runway go-around');
